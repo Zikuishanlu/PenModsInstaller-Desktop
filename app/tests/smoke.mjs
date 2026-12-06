@@ -468,6 +468,20 @@ await attempt('手动文件识别：官方完整包 / 组件包 / 老式包 / .s
   return true;
 });
 
+await attempt('下载地址的镜像回退', async () => {
+  const gh = penmodsLib.candidateUrls('https://github.com/Lyrecoul/PenMods/releases/download/V2.7.0/ppocr-package.zip');
+  if (gh.length < 2) return 'github 没有镜像候选: ' + gh.join(',');
+  if (!gh.some((u) => u.startsWith('https://gh-proxy.com/'))) return '缺少 gh-proxy: ' + gh.join(',');
+  const jsd = penmodsLib.candidateUrls('https://cdn.jsdelivr.net/gh/lyrecoul/penmods-ota@v2.7.7/core_v2.7.7.zip');
+  if (!jsd.some((u) => u.includes('fastly.jsdelivr.net'))) return '缺少 fastly 源站: ' + jsd.join(',');
+  if (!jsd.some((u) => u.includes('raw.githubusercontent.com/lyrecoul/penmods-ota/v2.7.7/core_v2.7.7.zip'))) {
+    return 'jsDelivr 没有还原成 raw: ' + jsd.join(',');
+  }
+  const plain = penmodsLib.candidateUrls('https://example.com/a.zip');
+  if (plain.length !== 1) return '非 GitHub 地址不该加镜像: ' + plain.join(',');
+  return true;
+});
+
 await attempt('大小格式化', async () => {
   if (penmodsLib.formatSize(512) !== '512 B') return penmodsLib.formatSize(512);
   if (!/KB$/.test(penmodsLib.formatSize(2048))) return penmodsLib.formatSize(2048);

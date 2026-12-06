@@ -1,5 +1,20 @@
 # 更新日志
 
+## v1.1.5 (2026-12-06)
+
+修复
+
+- **组件清单与组件包下载失败**：GitHub 的 Release 资产现在会重定向到
+  `release-assets.githubusercontent.com`，这个域名不在 `/api/dl` 的白名单里，
+  于是「读取组件清单」和四个组件的下载全部 502。已把它加进白名单。
+- **jsDelivr 上的 core 组件下载失败**：`core` 的下载地址在 `cdn.jsdelivr.net`，
+  白名单里没有它（必然 403）；jsDelivr 还会 301 到 `raw.githubusercontent.com`。
+  现在白名单包含 jsDelivr 四个源站，并且下载地址会自动生成镜像候选：
+  jsDelivr → `fastly.jsdelivr.net` → `raw.githubusercontent.com` → GitHub 镜像，
+  GitHub 资产 → `gh-proxy.com` / `ghproxy.net`。直连失败会自动换下一个，全部失败才报错。
+- 下载失败时的报错会带上服务端给的具体原因（例如 `host not allowed` / `download failed`），
+  不再只有「下载失败」四个字。
+
 ## v1.1.4 (2026-12-06)
 
 新增

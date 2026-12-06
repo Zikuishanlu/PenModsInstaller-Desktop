@@ -192,13 +192,51 @@ async function fetchText(url: string): Promise<string> {
   return resp.text();
 }
 
-/** 下载一个资产，边下边报进度（0-100） */
-export async function downloadAsset(
-  url: string,
-  onProgress?: (pct: number) => void,
-): Promise<Uint8Array> {
+/** GitHub 内容镜像，直连不通时依次尝试 */
+const GH_MIRRORS = ['https://gh-proxy.com', 'https://ghproxy.net'];
+
+/**
+ * 同一个资产可能的下载地址：原地址 + GitHub 镜像。
+ * 国内直连 github.com / raw.githubusercontent.com 经常超时或被证书拦截，
+ * jsDelivr 又会 301 到 raw，所以统一给出镜像候选。
+ */
+export function candidateUrls(url: string): string[] {
+  const out = [url];
+  try {
+    const u = new URL(url);
+    if (/^(github\.com|objects\.githubusercontent\.com|raw\.githubusercontent\.com|gist\.githubusercontent\.com|codeload\.github\.com)$/.test(u.hostname)) {
+      for (const m of GH_MIRRORS) out.push(`${m}/${url}`);
+    } else if (/^(cdn|fastly|gcore|testingcf)\.jsdelivr\.net$/.test(u.hostname)) {
+      // jsDelivr 各源站不互通，cdn 挂了换 fastly 往往就能过
+      if (u.hostname !== 'fastly.jsdelivr.net') {
+        out.push(`https://fastly.jsdelivr.net${u.pathname}${u.search}`);
+      }
+      // /gh/owner/repo@version/path → raw.githubusercontent.com/owner/repo/version/path
+      const m = /^\/(?:gh|npm)\/([^/@]+)\/([^@/]+)(?:@([^/]+))?\/(.+)$/.exec(u.pathname);
+      if (m) {
+        const raw = `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3] || 'HEAD'}/${m[4]}`;
+        out.push(raw);
+        for (const mir of GH_MIRRORS) out.push(`${mir}/${raw}`);
+      }
+    }
+  } catch {
+    /* 非法 URL 就只用原地址 */
+  }
+  return out;
+}
+
+async function fetchAsset(url: string, onProgress?: (pct: number) => void): Promise<Uint8Array> {
   const resp = await fetch(proxyUrl(url), { signal: AbortSignal.timeout(10 * 60_000) });
-  if (!resp.ok) throw new Error(`下载失败（HTTP ${resp.status}）`);
+  if (!resp.ok) {
+    let detail = '';
+    try {
+      const body = (await resp.json()) as { error?: string };
+      detail = body.error ? `：${body.error}` : '';
+    } catch {
+      /* 不是 JSON 就算了 */
+    }
+    throw new Error(`下载失败（HTTP ${resp.status}）${detail}`);
+  }
 
   const total = Number(resp.headers.get('content-length') || 0);
   const body = resp.body;
@@ -228,6 +266,25 @@ export async function downloadAsset(
   }
   onProgress?.(100);
   return out;
+}
+
+/** 下载一个资产，边下边报进度（0-100）；直连失败时自动换镜像重试 */
+export async function downloadAsset(
+  url: string,
+  onProgress?: (pct: number) => void,
+): Promise<Uint8Array> {
+  const urls = candidateUrls(url);
+  let lastError: Error | null = null;
+  for (let i = 0; i < urls.length; i++) {
+    try {
+      return await fetchAsset(urls[i], onProgress);
+    } catch (e) {
+      lastError = e as Error;
+      // 换下一个镜像重试前把进度拨回 0，避免进度条停在半截
+      onProgress?.(0);
+    }
+  }
+  throw lastError ?? new Error('下载失败');
 }
 
 /** 算 sha256（十六进制小写），用于和清单/descriptor 对账 */

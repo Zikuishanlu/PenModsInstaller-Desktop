@@ -47,10 +47,15 @@ const ALLOW_HOSTS = new Set([
   'raw.githubusercontent.com',
   'codeload.github.com',
   'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
   'gist.githubusercontent.com',
   'pen.skdkzzx.dpdns.org',
   'ghproxy.net',
   'gh-proxy.com',
+  'cdn.jsdelivr.net',
+  'fastly.jsdelivr.net',
+  'gcore.jsdelivr.net',
+  'testingcf.jsdelivr.net',
   'mirror.ghproxy.com',
 ]);
 
