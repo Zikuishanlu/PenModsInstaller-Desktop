@@ -57,8 +57,12 @@ GPL-3.0 给了你四件事：
 5. **移除**：上游的 Node 服务端 `server.mjs` / `proxy.mjs` / 部署脚本（由 Electron 主进程内的服务替代）；
    上游单元测试（`src/**/__tests__`）保留在源码中但未纳入构建。
 
-未修改的部分：`app/src/lib/{adb,device,ssh,installer,files,plugin-install,steps,youdaoxt,credential-store}.ts`
-的设备通信与安装算法逻辑、各安装向导页面、`app/public/files/**` 的安装包内容。
+未修改的部分：`app/src/lib/{adb,device,ssh,files,plugin-install,steps,youdaoxt,credential-store}.ts`
+的设备通信逻辑与各安装向导页面、`app/public/files/**` 里首次安装用的 `patch.sh` / `misc/` / `CA.zip`。
+
+修改：`app/src/lib/installer.ts` 改为按「更新启动器 stage 组件」与「推库 + patch.sh」两条路径安装；
+`app/public/files/` 里的 `libPenMods.so` 与 `Rime/` 已移除，主程序改为安装时从
+[Lyrecoul/PenMods](https://github.com/Lyrecoul/PenMods) 的 Release 下载（GPL-3.0，未修改其内容）。
 
 修改日期：2026-10（初版）、2026-11（移除安装包模块）。
 
@@ -82,7 +86,8 @@ GPL-3.0 给了你四件事：
 
 构建期依赖（Vite、Tailwind、TypeScript 等）不进入产物，其许可证不影响分发。
 
-设备端 `app/public/files/**` 来自 PenUniverse/PenMods（GPL-3.0），随本项目一起以 GPL-3.0 分发。
+设备端安装内容来自 PenUniverse/PenMods 与 [Lyrecoul/PenMods](https://github.com/Lyrecoul/PenMods)（GPL-3.0），
+本安装器只做下载与推送，不修改其内容；相关文件同样以 GPL-3.0 分发。
 
 ---
 

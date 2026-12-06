@@ -15,7 +15,6 @@ export interface ZipParseResult {
 /** 必备文件清单（用于 ZIP 验证） */
 const REQUIRED_FILES = [
   'CA.zip',
-  'libPenMods.so',
   'patch.sh',
   'misc/init.sh',
   'misc/patchelf',
@@ -25,10 +24,15 @@ const REQUIRED_FILES = [
 ];
 
 /** 默认安装文件列表 */
+/**
+ * 老流程（设备还没有 PenMods 更新启动器）要推的文件。
+ *
+ * 主库 libPenMods.so 不再内置，改由在线下载的 core 包拆出来（见 penmods.ts
+ * 的 extractCoreLibs），这里只留 patch 脚本与它依赖的小文件。
+ */
 export function getInstallFiles(): InstallFile[] {
   return [
     { name: 'CA.zip', localPath: './files/CA.zip', remotePath: '/userdisk/CA.zip' },
-    { name: 'libPenMods.so', localPath: './files/libPenMods.so', remotePath: '/userdata/PenMods/libPenMods.so' },
     { name: 'patch.sh', localPath: './files/patch.sh', remotePath: '/userdata/PenMods/patch.sh', executable: true },
     { name: 'init.sh', localPath: './files/misc/init.sh', remotePath: '/userdata/PenMods/misc/init.sh', executable: true },
     { name: 'patchelf', localPath: './files/misc/patchelf', remotePath: '/userdata/PenMods/misc/patchelf', executable: true },
@@ -83,8 +87,6 @@ export async function getInstallFilesFromZip(zip: any): Promise<ZipParseResult> 
     let remotePath = '';
     if (stripped === 'CA.zip') {
       remotePath = '/userdisk/CA.zip';
-    } else if (stripped.startsWith('Rime/') || stripped.startsWith('rime/')) {
-      remotePath = '/userdisk/Music/' + stripped;
     } else if (stripped.startsWith('misc/')) {
       remotePath = '/userdata/PenMods/' + stripped;
     } else if (stripped.startsWith('PenMods/') || stripped.startsWith('penmods/')) {

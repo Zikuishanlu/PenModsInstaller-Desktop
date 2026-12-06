@@ -33,7 +33,8 @@
 
 | 功能 | 位置 | 数据来源 |
 | --- | --- | --- |
-| 插件市场（在线浏览 + 一键安装插件） | 插件安装 → **插件市场** | 你的 GitHub 仓库（默认 `skdkzzx`，可改） |
+| PenMods 安装（组件可选 + 在线下载） | **PenMods 安装** | `Lyrecoul/PenMods` 最新 Release 的 `components.json` |
+| 插件市场（在线浏览 + 一键安装插件） | 插件安装 → **插件市场** | 内置清单（`FEATURED_PLUGINS`，三个仓库） |
 | PenMods 运行时 OTA 更新 | 侧边栏 → **OTA 更新** | `Lyrecoul/penmods-ota` 的 `update_*.zip` |
 | 设置：GitHub Token、连接方式、音源、清缓存、检查更新 | 侧边栏 → **设置** | 本机 localStorage + GitHub Release |
 
@@ -89,6 +90,38 @@
 
 我会尽量当天回；如果只是加功能的需求，可能会慢一点，但都会看。
 
+
+## PenMods 安装包从哪来
+
+安装器**不再内置**安装包（以前随程序打包 58MB），改成安装时从
+[Lyrecoul/PenMods](https://github.com/Lyrecoul/PenMods) 的**最新 Release** 拉取：
+
+| 组件 | 说明 | 默认 |
+| --- | --- | --- |
+| `core` | PenMods 主程序（运行时、文件管理器、AI 助手） | **必选** |
+| `player` | 视频播放器（ffmpeg 内嵌播放） | 可勾选 |
+| `mathjax` | MathJax 公式渲染 | 可勾选 |
+| `ppocr` | PP-OCRv5 离线识别 | 可勾选 |
+
+- 组件清单来自 Release 里的 `components.json`，点「刷新」就会重新拉一次；
+  每个包下载后都会用清单里的 `sha256` 校验，对不上直接中止。
+- 设备上已经有 PenMods 的更新启动器（`/userdata/PenMods/penmods-update`，
+  V2.7.0 起随完整包安装）时，安装器把组件 zip + descriptor 交给它 `stage`，
+  重启后生效；没有启动器（原厂系统第一次装）时按老流程推库 + 跑 `patch.sh`，
+  扩展组件留到装好之后再选。
+- 「快速更新」仍然只推一个 `libPenMods.so`，适合小版本补丁。
+
+### 手动安装
+
+「安装包」卡片下面的虚线框可以直接**拖入**自己的文件，识别规则：
+
+| 拖进来的是 | 怎么处理 |
+| --- | --- |
+| `update_vX.zip`（官方完整包，含 `_do_update.sh`） | 先装更新启动器，再按包内 descriptor 暂存 |
+| 组件 zip（`libPenMods.so` / `FFmpegPlayer/` / `mathjax-server` / `models/`） | 直接交给更新启动器 `stage` |
+| 老式安装包（含 `patch.sh` + `misc/`） | 按文件清单推库后跑 `patch.sh` |
+| 单个 `.so` | 当作 `libPenMods.so` 直接推送 |
+
 ## 为什么做成桌面程序
 
 网页版连设备靠 **WebUSB**，只有 Chromium 内核的桌面壳能完整保留这条通道；
@@ -99,7 +132,7 @@
 - **GitHub API 代理** `/api/gh`：绕开 CORS，可注入 Personal Access Token 提高限额
 - **下载代理** `/api/dl`：白名单域名 + `Range` 断点续传（大文件网络抖动时自动续，不用从头再来）
 
-应用自身没有任何后端依赖，离线也能装 PenMods（安装文件已随程序打包）。
+应用自身没有任何后端依赖；但 PenMods 安装包是**安装时从 GitHub 下载**的，断网时只能用手动拖入的本地文件安装（见上一节）。
 
 ## 开发与构建
 
@@ -232,7 +265,8 @@ app/
     lib/updates.ts        桌面端本体版本检查
     pages/hubs.tsx        本地安装 / 市场 的分段切换
   tests/smoke.mjs        零依赖冒烟测试（CI 里跑）
-  public/files/           PenMods 安装文件（79 个，随程序打包）
+  lib/penmods.ts         Lyrecoul/PenMods Release 读取、组件清单、sha256、手动文件识别
+  public/files/          首次安装用的小文件（patch.sh / misc / CA.zip，约 4MB）
   build/icon.ico          应用图标
   src/lib/branding.ts     品牌/链接集中配置（换成自己的信息只改这里）
 docs/

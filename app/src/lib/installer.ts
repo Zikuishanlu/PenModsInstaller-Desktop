@@ -1,5 +1,6 @@
 import { AdbManager } from './adb';
-import { getInstallFiles, type InstallFile } from './files';
+import type { InstallFile } from './files';
+import { MOD_DIR, UPDATER_PATH, buildDescriptor, type ComponentOption } from './penmods';
 
 export type InstallPhase =
   | 'pushing-files'
@@ -17,6 +18,31 @@ export interface InstallState {
 
 export type InstallCallback = (state: InstallState) => void;
 
+/** 一个已下载并校验过的组件包 */
+export interface ComponentPayload {
+  comp: ComponentOption;
+  data: Uint8Array;
+  sha256: string;
+}
+
+export interface InstallOptions {
+  /**
+   * updater：设备已装 PenMods 更新启动器，把组件 zip + descriptor 交给它 stage；
+   * legacy：没有启动器（原厂系统首次安装），按老流程推库 + patch.sh。
+   */
+  mode: 'updater' | 'legacy';
+  /** 要安装的组件（updater 模式下逐个 stage；legacy 模式只用 core 里的库） */
+  components: ComponentPayload[];
+  /** legacy 模式要推送的文件清单（CA.zip / patch.sh / misc/* 以及从 core 包拆出来的库） */
+  legacyFiles?: InstallFile[];
+  /** 设备上没有启动器时，先把官方完整包（update_vX.zip）跑一遍装上启动器 */
+  bootstrap?: { name: string; data: Uint8Array } | null;
+  /** 是否安装根证书（legacy 模式） */
+  certs?: boolean;
+  /** 安装完是否重启设备 */
+  reboot?: boolean;
+}
+
 export class Installer {
   private adb: AdbManager;
   private onUpdate: InstallCallback;
@@ -32,121 +58,190 @@ export class Installer {
     this.onUpdate({ phase, progress, currentFile, log: this.log });
   }
 
-  async install(
-    components: { base: boolean; certs: boolean; rime: boolean },
-    customFiles?: InstallFile[]
-  ) {
+  async install(options: InstallOptions) {
     this.log = [];
-
     try {
-      // ====== 1. 推送所有文件（sync 协议不需要 auth）======
-      this.emit('pushing-files', 0, '', '开始推送文件…');
-      let files = customFiles || getInstallFiles();
-      if (!components.certs) files = files.filter(f => f.name !== 'CA.zip');
-      const totalFiles = files.length;
-      const failedPushes: string[] = [];
-
-      for (let i = 0; i < totalFiles; i++) {
-        const file = files[i];
-        const pct = Math.round((i / totalFiles) * 50);
-
-        this.emit('pushing-files', pct, file.name, `[${i+1}/${totalFiles}] ${file.name}`);
-
-        try {
-          const dir = file.remotePath.substring(0, file.remotePath.lastIndexOf('/'));
-          await this.adb.mkdir(dir);
-
-          let data: Uint8Array;
-          if (file.data) {
-            data = file.data;
-            this.emit('pushing-files', pct, file.name, `  来自 ZIP: ${(data.length / 1024).toFixed(0)}KB`);
-          } else if (file.localPath) {
-            const resp = await fetch(file.localPath);
-            if (!resp.ok) {
-              failedPushes.push(`${file.name}: 打包资源缺失`);
-              this.emit('pushing-files', pct, file.name, `  文件不存在，跳过`);
-              continue;
-            }
-            data = new Uint8Array(await resp.arrayBuffer());
-            this.emit('pushing-files', pct, file.name, `  ${(data.length / 1024).toFixed(0)}KB`);
-          } else { continue; }
-
-          await this.adb.pushFile(data, file.remotePath);
-          this.emit('pushing-files', pct, file.name, `  ✓`);
-        } catch (e) {
-          const msg = e instanceof Error ? e.message : String(e);
-          failedPushes.push(`${file.name}: ${msg}`);
-          this.emit('pushing-files', pct, file.name, `  ✗ ${msg}`);
-        }
+      const pushes: InstallFile[] = [];
+      if (options.bootstrap) {
+        pushes.push({
+          name: options.bootstrap.name,
+          data: options.bootstrap.data,
+          remotePath: `/userdisk/PenMods/bootstrap/${options.bootstrap.name}`,
+        });
+      }
+      for (const payload of options.components) {
+        const dir = stageDir(payload.comp);
+        pushes.push({ name: `${payload.comp.id}.zip`, data: payload.data, remotePath: `${dir}/${payload.comp.id}.zip` });
+      }
+      if (options.mode === 'legacy') {
+        const legacy = options.legacyFiles || [];
+        pushes.push(...(options.certs === false ? legacy.filter((f) => f.name !== 'CA.zip') : legacy));
       }
 
-      // 推送失败必须中止：以前只打日志，最后照样 emit('done')，
-      // 拔 U 盘/空间不足都表现为「安装成功」，用户拿到一台半装设备。
-      if (failedPushes.length) {
-        throw new Error(
-          `${failedPushes.length}/${totalFiles} 个文件推送失败，已中止安装（设备上的系统文件尚未改动）：` +
-            failedPushes.slice(0, 3).join('；'),
-        );
-      }
+      await this.pushFiles(pushes);
 
-      // ====== 2. 用一个 PTY 会话执行所有命令（仅需一次 auth）======
-      this.emit('installing', 55, '', '正在执行安装脚本…（约 1 分钟）');
-
-      // 每步带超时 + 哨兵退出码。以前固定等 1.5s 就往下走 / 就 reboot，
-      // 而 patch.sh 自己的注释写着「约1分钟」，脚本经常执行到一半被打断。
-      const steps: Array<{ cmd: string; timeoutMs: number; label: string }> = [
-        { cmd: "echo 'CherryYoudao' | auth", timeoutMs: 30_000, label: '提权' },
-        { cmd: 'mount -o remount,rw /', timeoutMs: 30_000, label: '挂载根分区为可写' },
-        ...(components.certs
-          ? [{ cmd: 'cd /userdisk && unzip -oq CA.zip && mv CA/* /etc/ssl/certs/ 2>/dev/null', timeoutMs: 120_000, label: '安装证书' }]
-          : []),
-        { cmd: 'cd /userdata/PenMods && chmod +x patch.sh misc/init.sh misc/patchelf', timeoutMs: 60_000, label: '设置执行权限' },
-        { cmd: 'cd /userdata/PenMods/misc && ./init.sh', timeoutMs: 180_000, label: '初始化' },
-        { cmd: 'cd /userdata/PenMods && ./patch.sh', timeoutMs: 300_000, label: '打补丁' },
-      ];
-
-      this.emit('installing', 60, '', '打开交互式 Shell 会话…');
+      // ====== 执行安装 ======
+      this.emit('installing', 55, '', '正在打开交互式 Shell 会话…');
       const pty = await this.adb.adbInstance!.subprocess.noneProtocol.pty(['']);
       const session = new PtySession(pty);
 
       const failedSteps: string[] = [];
-      for (let i = 0; i < steps.length; i++) {
-        const { cmd, timeoutMs, label } = steps[i];
-        const pct = 60 + Math.round((i / steps.length) * 35);
-        this.emit('installing', pct, '', `[${label}] ${cmd.substring(0, 50)}`);
-        const { code } = await session.run(cmd, timeoutMs, (line) => {
-          this.emit('installing', pct, '', '  ' + line);
-        });
-        if (code !== 0) {
-          failedSteps.push(`${label}（退出码 ${code}）`);
-          this.emit('installing', pct, '', `  ⚠ ${label} 返回 ${code}`);
+      const runStep = async (cmd: string, timeoutMs: number, label: string, pct: number) => {
+        this.emit('installing', pct, '', `[${label}] ${cmd.substring(0, 80)}`);
+        try {
+          const { code, output } = await session.run(cmd, timeoutMs, (line) => {
+            this.emit('installing', pct, '', '  ' + line);
+          });
+          if (code !== 0) {
+            failedSteps.push(`${label}（退出码 ${code}）`);
+            this.emit('installing', pct, '', `  ⚠ ${label} 返回 ${code}`);
+            if (output.trim()) this.emit('installing', pct, '', '  ' + output.trim().split('\n').slice(-3).join('\n  '));
+          }
+          return code;
+        } catch (e) {
+          failedSteps.push(`${label}（${e instanceof Error ? e.message : String(e)}）`);
+          return -1;
         }
-      }
+      };
 
-      // ====== 3. 重启 ======
-      this.emit('rebooting', 96, '', '安装完成！正在重启…');
-      await session.write('reboot\n');
-      await pty.exited.catch(() => {});
+      await runStep("echo 'CherryYoudao' | auth", 30_000, '提权', 58);
+      await runStep('mount -o remount,rw /', 30_000, '挂载根分区为可写', 60);
+
+      if (options.mode === 'updater') {
+        if (options.bootstrap) {
+          const dir = '/userdisk/PenMods/bootstrap';
+          const zip = options.bootstrap.name;
+          this.emit('installing', 62, '', '设备上没有更新启动器，先安装官方完整包…');
+          await runStep(
+            `cd ${dir} && unzip -oq "${zip}" && sh _do_update.sh`,
+            600_000,
+            '安装更新启动器',
+            64,
+          );
+        }
+
+        let i = 0;
+        for (const payload of options.components) {
+          const pct = 68 + Math.round((i / Math.max(1, options.components.length)) * 26);
+          i++;
+          const dir = stageDir(payload.comp);
+          const desc = `${dir}/${payload.comp.id}.json`;
+          await this.adb.pushFile(new TextEncoder().encode(buildDescriptor(payload.comp, payload.sha256, payload.data.length)), desc);
+          this.emit('installing', pct, '', `[${payload.comp.name} ${payload.comp.version}] 校验并暂存…`);
+          const code = await runStep(
+            `${UPDATER_PATH} stage ${desc} ${dir}/${payload.comp.id}.zip`,
+            600_000,
+            `暂存 ${payload.comp.name}`,
+            pct,
+          );
+          if (code === 0) {
+            this.emit('installing', pct, '', `  ✓ ${payload.comp.name} ${payload.comp.version} 已暂存，重启后生效`);
+          }
+        }
+        await runStep(`${UPDATER_PATH} status`, 30_000, '读取更新状态', 95);
+      } else {
+        if (options.certs) {
+          await runStep(
+            'cd /userdisk && unzip -oq CA.zip && mv CA/* /etc/ssl/certs/ 2>/dev/null',
+            120_000,
+            '安装证书',
+            66,
+          );
+        }
+        await runStep(
+          `cd ${MOD_DIR} && chmod +x patch.sh misc/init.sh misc/patchelf`,
+          60_000,
+          '设置执行权限',
+          72,
+        );
+        await runStep(`cd ${MOD_DIR}/misc && ./init.sh`, 180_000, '初始化', 78);
+        await runStep(`cd ${MOD_DIR} && ./patch.sh`, 300_000, '打补丁', 88);
+      }
 
       if (failedSteps.length) {
         this.emit(
           'error',
           95,
           '',
-          '安装脚本有步骤失败：' +
-            failedSteps.join('；') +
-            '。设备已重启，PenMods 可能不可用，建议检查日志后重新安装。',
+          '安装过程中有步骤失败：' + failedSteps.join('；') + '。请检查上面的日志后重试。',
         );
         return;
       }
 
-      this.emit('done', 100, '', '安装完成！设备正在重启。如果屏幕不可用，长按电源键关机重启即可。');
+      if (options.reboot !== false) {
+        this.emit('rebooting', 97, '', '安装完成！正在重启设备…');
+        await session.write('reboot\n');
+        await pty.exited.catch(() => {});
+      }
 
+      this.emit(
+        'done',
+        100,
+        '',
+        options.mode === 'updater'
+          ? '组件已暂存，设备重启后生效。'
+          : '安装完成！如果屏幕不可用，长按电源键关机重启即可。',
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.emit('error', 90, '', '❌ 安装失败: ' + message);
     }
   }
+
+  private async pushFiles(files: InstallFile[]) {
+    this.emit('pushing-files', 0, '', '开始推送文件…');
+    const total = files.length;
+    const failed: string[] = [];
+
+    for (let i = 0; i < total; i++) {
+      const file = files[i];
+      const pct = Math.round((i / Math.max(1, total)) * 50);
+      this.emit('pushing-files', pct, file.name, `[${i + 1}/${total}] ${file.name}`);
+
+      try {
+        const dir = file.remotePath.substring(0, file.remotePath.lastIndexOf('/'));
+        if (dir) await this.adb.mkdir(dir);
+
+        let data: Uint8Array;
+        if (file.data) {
+          data = file.data;
+        } else if (file.localPath) {
+          const resp = await fetch(file.localPath);
+          if (!resp.ok) {
+            failed.push(`${file.name}: 打包资源缺失`);
+            this.emit('pushing-files', pct, file.name, '  文件不存在，跳过');
+            continue;
+          }
+          data = new Uint8Array(await resp.arrayBuffer());
+        } else {
+          continue;
+        }
+
+        this.emit('pushing-files', pct, file.name, `  ${(data.length / 1024).toFixed(0)}KB`);
+        await this.adb.pushFile(data, file.remotePath);
+        this.emit('pushing-files', pct, file.name, '  ✓');
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        failed.push(`${file.name}: ${msg}`);
+        this.emit('pushing-files', pct, file.name, `  ✗ ${msg}`);
+      }
+    }
+
+    // 推送失败必须中止：以前只打日志，最后照样 emit('done')，
+    // 拔 U 盘/空间不足都表现为「安装成功」，用户拿到一台半装设备。
+    if (failed.length) {
+      throw new Error(
+        `${failed.length}/${total} 个文件推送失败，已中止安装（设备上的系统文件尚未改动）：` +
+          failed.slice(0, 3).join('；'),
+      );
+    }
+  }
+}
+
+/** 组件暂存目录：/userdisk/PenMods/stage/<id>-<version> */
+function stageDir(comp: ComponentOption): string {
+  const safe = `${comp.id}-${comp.version}`.replace(/[^A-Za-z0-9._-]+/g, '_');
+  return `/userdisk/PenMods/stage/${safe}`;
 }
 
 /**

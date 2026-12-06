@@ -11,6 +11,22 @@ import { OtaPage } from './pages/OtaPage';
 import { Settings } from './pages/Settings';
 import { connectSSHProxy, disconnectSSH, setOnDisconnect } from './lib/ssh';
 import { getInstallFiles, getInstallFilesFromZip, type InstallFile } from './lib/files';
+import {
+  analyzeManualFile,
+  downloadAsset,
+  extractCoreLibs,
+  fetchCatalog,
+  fetchLatestRelease,
+  COMPONENT_INFO,
+  formatSize,
+  friendlyFetchError,
+  hasUpdater,
+  sha256Hex,
+  type ComponentOption,
+  type ManualBundle,
+  type PenmodsRelease,
+} from './lib/penmods';
+import type { ComponentPayload, InstallState } from './lib/installer';
 import { IconPackage, IconUsb, IconZap, IconCheck,
   IconRefresh, IconUpload, IconTerminal, IconX, IconFolder, IconShield,
   IconSettings, type IconProps
@@ -94,6 +110,21 @@ const TABS_TOOLS: NavTab[] = [
 
 const ALL_TABS: NavTab[] = [...TABS_MAIN, ...TABS_TOOLS];
 
+function manualKindText(bundle: ManualBundle): string {
+  switch (bundle.kind) {
+    case 'update':
+      return '官方完整包（会先安装更新启动器）';
+    case 'component':
+      return `组件包 · ${COMPONENT_INFO[bundle.componentId || '']?.name || bundle.componentId || '未知组件'} · ${bundle.entries.length} 个文件`;
+    case 'legacy':
+      return `老式安装包 · ${bundle.entries.length} 个文件（推库 + patch.sh）`;
+    case 'so':
+      return '单个动态库，直接推送';
+    default:
+      return '未识别的文件';
+  }
+}
+
 function App() {
   const [activeTab, setActiveTab] = useState<ToolTab>('penmods');
   // 打开过的页签：切走只是隐藏，组件不卸载，正在跑的任务不会断
@@ -110,9 +141,14 @@ function App() {
   const [log, setLog] = useState<string[]>([]);
   const [progress, setProgress] = useState(0);
   const [selectedCert, setSelectedCert] = useState(true);
-  const [zipInfo, setZipInfo] = useState<string | null>(null);
-  const [zipWarnList, setZipWarnList] = useState<string[]>([]);
-  const [zipFiles, setZipFiles] = useState<InstallFile[] | null>(null);
+  const [release, setRelease] = useState<PenmodsRelease | null>(null);
+  const [catalog, setCatalog] = useState<ComponentOption[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [selectedComps, setSelectedComps] = useState<Set<string>>(() => new Set(['core']));
+  const [manual, setManual] = useState<ManualBundle | null>(null);
+  const [manualError, setManualError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [updateSo, setUpdateSo] = useState<Uint8Array | null>(null);
   const [updateSoName, setUpdateSoName] = useState<string>('');
   const [logCollapsed, setLogCollapsed] = useState(true);
@@ -327,32 +363,82 @@ function App() {
     reader.readAsArrayBuffer(file);
   };
 
-  /** 上传 ZIP */
-  const handleZipUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  /** 拉取 Lyrecoul/PenMods 最新 Release 与组件清单 */
+  const loadCatalog = useCallback(async () => {
+    setCatalogLoading(true);
+    setCatalogError(null);
     try {
-      setLog(prev => [...prev, `[info] 正在解析 ${file.name} (${(file.size / 1024).toFixed(0)}KB)…`]);
-      const JSZip = (await import('jszip')).default;
-      const zip = await JSZip.loadAsync(file);
-
-      const result = await getInstallFilesFromZip(zip);
-      setZipFiles(result.files);
-      setZipWarnList(result.warnings);
-
-      setZipInfo(`已加载 ${result.fileCount} 个文件${result.warnings.length > 0 ? `，${result.warnings.length} 个警告` : ''}`);
-      setLog(prev => [...prev, `[info] ZIP 解析完成，${result.fileCount} 个文件`]);
-      for (const w of result.warnings) {
-        setLog(prev => [...prev, `[warn] ${w}`]);
-      }
+      const rel = await fetchLatestRelease();
+      setRelease(rel);
+      if (!rel.catalogAsset) throw new Error('最新 Release 里没有 components.json');
+      const items = await fetchCatalog(rel.catalogAsset, deviceInfo?.model);
+      setCatalog(items);
+      setSelectedComps(prev => {
+        const next = new Set([...prev].filter(id => items.some(c => c.id === id)));
+        if (!next.has('core')) next.add('core');
+        return next;
+      });
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      setZipInfo(null);
-      setZipWarnList([]);
-      setZipFiles(null);
-      setLog(prev => [...prev, `[error] ZIP 解析失败: ${msg}`]);
+      setCatalogError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setCatalogLoading(false);
     }
+  }, [deviceInfo?.model]);
+
+  useEffect(() => { void loadCatalog(); }, [loadCatalog]);
+
+  const toggleComp = (id: string) => {
+    const comp = catalog.find(c => c.id === id);
+    if (comp?.required) return;
+    setSelectedComps(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  /** 拖入 / 选择自己的 PenMods 相关文件 */
+  const acceptManualFile = async (file: File) => {
+    setManualError(null);
+    try {
+      const bundle = await analyzeManualFile(file);
+      if (bundle.kind === 'unknown') {
+        setManual(null);
+        setManualError(`没认出 ${file.name}。支持：update_vX.zip（官方完整包）、组件 zip（libPenMods.so / FFmpegPlayer / models）、老式安装包（含 patch.sh + misc/）、单个 .so`);
+        return;
+      }
+      setManual(bundle);
+      setLog(prev => [...prev, `[info] 识别到 ${file.name}：${manualKindText(bundle)}`]);
+    } catch (e) {
+      setManual(null);
+      setManualError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) void acceptManualFile(file);
+  };
+
+  const handlePickManual = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) void acceptManualFile(file);
+    e.target.value = '';
+  };
+
+  /** 下载并校验一个组件 */
+  const fetchComponentPayload = async (comp: ComponentOption): Promise<ComponentPayload> => {
+    setLog(prev => [...prev, `[info] 下载 ${comp.name} ${comp.version}（${formatSize(comp.size)}）…`]);
+    const data = await downloadAsset(comp.download, pct => setProgress(Math.round(pct * 0.35)));
+    const actual = await sha256Hex(data);
+    if (comp.sha256 && actual !== comp.sha256) {
+      throw new Error(`${comp.name} 校验失败：sha256 与清单不一致，已停止安装`);
+    }
+    setLog(prev => [...prev, `[success] ${comp.name} ${comp.version} 已下载并校验通过（${formatSize(data.length)}）`]);
+    return { comp, data, sha256: actual };
   };
 
   /** 开始安装 */
@@ -370,33 +456,102 @@ function App() {
       return;
     }
 
-    // 合并 ZIP 文件与默认文件：ZIP 中有则用 ZIP 的，没有则用内置的
-    const defaultFiles = getInstallFiles();
-    let mergedFiles = zipFiles
-      ? defaultFiles.map(df => {
-          const zf = zipFiles.find(f => f.name === df.name || f.remotePath === df.remotePath);
-          return zf || df;
-        })
-      : [...defaultFiles];
-    // 如果有单独上传的 SO，替换 libPenMods.so
-    if (updateSo) {
-      const soIdx = mergedFiles.findIndex(f => f.name === 'libPenMods.so');
-      if (soIdx >= 0) {
-        mergedFiles[soIdx] = { ...mergedFiles[soIdx], data: updateSo };
-      }
-      setLog(prev => [...prev, `[info] 使用自定义 libPenMods.so (${(updateSo.length / 1024).toFixed(0)}KB)`]);
-    }
-    setLog(prev => [...prev, `[info] 准备安装，共 ${mergedFiles.length} 个文件${zipFiles ? ' (已合并自定义包)' : ''}${updateSo ? ' + 自定义 SO' : ''}`]);
-
-    const onState = (state: { progress: number; log: string[] }) => {
+    const onState = (state: InstallState) => {
       setProgress(state.progress);
       setLog(state.log);
     };
+    const installer = new Installer(adb, onState);
+    installerRef.current = installer;
 
     try {
-      const installer = new Installer(adb, onState);
-      installerRef.current = installer;
-      await installer.install({ base: true, certs: selectedCert, rime: false }, mergedFiles);
+      const hasHelper = await hasUpdater(adb);
+
+      // 手动拖入的文件优先
+      if (manual) {
+        const file = new Uint8Array(await manual.file.arrayBuffer());
+        if (manual.kind === 'so') {
+          await adb.pushFile(manual.data!, '/userdata/PenMods/libPenMods.so');
+          setLog(prev => [...prev, '[success] 推送完成，重启词典笔即可生效']);
+          setStep('done');
+          return;
+        }
+        if (manual.kind === 'update') {
+          await installer.install({
+            mode: 'updater',
+            components: [],
+            bootstrap: { name: manual.fileName, data: file },
+            reboot: true,
+          });
+          setStep('done');
+          return;
+        }
+        if (manual.kind === 'component') {
+          const comp: ComponentOption = {
+            id: manual.componentId || 'core',
+            name: manual.fileName,
+            description: '手动拖入的组件包',
+            version: '0.0.0',
+            size: file.length,
+            sha256: '',
+            md5: '',
+            download: `https://manual.invalid/${encodeURIComponent(manual.fileName)}`,
+            note: '手动导入',
+          };
+          const payload: ComponentPayload = { comp, data: file, sha256: await sha256Hex(file) };
+          if (hasHelper) {
+            await installer.install({ mode: 'updater', components: [payload], reboot: true });
+          } else {
+            const libs = await extractCoreLibs(file);
+            const legacyFiles: InstallFile[] = [
+              ...getInstallFiles().filter(f => selectedCert || f.name !== 'CA.zip'),
+              ...libs.map(l => ({ name: l.name, data: l.data, remotePath: `/userdata/PenMods/${l.name}` })),
+            ];
+            await installer.install({ mode: 'legacy', components: [], legacyFiles, certs: selectedCert });
+          }
+          setStep('done');
+          return;
+        }
+        // legacy：老式自定义包，直接按包内文件推
+        const JSZip = (await import('jszip')).default;
+        const zip = await JSZip.loadAsync(file);
+        const parsed = await getInstallFilesFromZip(zip);
+        const legacyFiles: InstallFile[] = [
+          ...getInstallFiles().filter(f => selectedCert || f.name !== 'CA.zip'),
+          ...parsed.files,
+        ];
+        setLog(prev => [...prev, `[info] 老式安装包：${parsed.files.length} 个文件${parsed.warnings.length ? `，${parsed.warnings.length} 个警告` : ''}`]);
+        await installer.install({ mode: 'legacy', components: [], legacyFiles, certs: selectedCert });
+        setStep('done');
+        return;
+      }
+
+      // 在线安装
+      const selected = catalog.filter(c => selectedComps.has(c.id));
+      if (!selected.length) throw new Error('至少选择一个组件');
+
+      const payloads: ComponentPayload[] = [];
+      for (const comp of selected) {
+        payloads.push(await fetchComponentPayload(comp));
+      }
+
+      if (hasHelper) {
+        setLog(prev => [...prev, '[info] 检测到 PenMods 更新启动器，按组件暂存安装']);
+        await installer.install({ mode: 'updater', components: payloads, reboot: true });
+      } else {
+        setLog(prev => [...prev, '[info] 设备还没有 PenMods 更新启动器，按首次安装流程推库 + 打补丁']);
+        const core = payloads.find(p => p.comp.id === 'core');
+        if (!core) throw new Error('首次安装必须先装主程序');
+        const libs = await extractCoreLibs(core.data);
+        const extra = payloads.filter(p => p.comp.id !== 'core');
+        if (extra.length) {
+          setLog(prev => [...prev, `[warn] 首次安装只能装主程序；${extra.map(p => p.comp.name).join('、')} 会在设备重启后可以单独安装`]);
+        }
+        const legacyFiles: InstallFile[] = [
+          ...getInstallFiles().filter(f => selectedCert || f.name !== 'CA.zip'),
+          ...libs.map(l => ({ name: l.name, data: l.data, remotePath: `/userdata/PenMods/${l.name}` })),
+        ];
+        await installer.install({ mode: 'legacy', components: [], legacyFiles, certs: selectedCert });
+      }
       setStep('done');
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -708,43 +863,134 @@ function App() {
           </details>
         )}
 
-        {/* ===== 1. 安装包 ===== */}
+        {/* ===== 1. 安装包：在线组件 + 手动拖入 ===== */}
         <section className="card">
           <div className="flex items-center gap-2 mb-4">
             <IconPackage className="w-4 h-4 text-[#64748b]" />
             <h2 className="text-sm font-semibold text-[#0f172a]">安装包</h2>
-            {zipInfo && <span className="text-xs text-[#059669] ml-auto">{zipInfo}</span>}
+            {release?.tag && <span className="text-xs text-[#94a3b8]">{release.tag}</span>}
+            <button
+              onClick={() => void loadCatalog()}
+              disabled={catalogLoading}
+              className="ml-auto text-xs text-[#2563eb] hover:underline disabled:opacity-40 flex items-center gap-1"
+            >
+              <IconRefresh className={`w-3.5 h-3.5 ${catalogLoading ? 'animate-spin' : ''}`} />
+              {catalogLoading ? '获取中…' : '刷新'}
+            </button>
           </div>
 
-          <div
-            className={`dropzone ${zipInfo ? 'has-file' : ''}`}
-            onClick={() => document.getElementById('zip-input')?.click()}
-          >
-            <input id="zip-input" type="file" accept=".zip" className="hidden"
-              onChange={handleZipUpload} />
-            {zipInfo ? (
-              <div className="text-sm">
-                <IconCheck className="w-8 h-8 text-[#059669] mx-auto mb-2" />
-                <p className="text-[#059669] font-medium">自定义安装包已加载</p>
-                <p className="text-xs text-[#64748b] mt-1">点击重新选择</p>
-                {zipWarnList.length > 0 && (
-                  <div className="mt-3 text-xs text-[#d97706] bg-[#fffbeb] border border-[#fde68a] rounded-lg p-3 text-left">
-                    <p className="font-medium mb-1">以下文件未找到：</p>
-                    {zipWarnList.map((w, i) => <p key={i}>· {w}</p>)}
-                    <p className="mt-1 text-[#92400e]">安装时缺少的文件将使用内置版本</p>
+          <p className="text-xs text-[#64748b] mb-3">
+            组件取自
+            <a
+              className="text-[#2563eb] hover:underline mx-1"
+              href="https://github.com/Lyrecoul/PenMods/releases"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Lyrecoul/PenMods
+            </a>
+            最新发布，安装时实时下载并校验 sha256；安装器不再内置安装包。
+          </p>
+
+          {catalogError && (
+            <div className="mb-3 text-xs text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-lg px-3 py-2">
+              读取组件清单失败：{friendlyFetchError(catalogError)}
+            </div>
+          )}
+
+          <div className="space-y-2">
+            {catalog.map(comp => {
+              const checked = selectedComps.has(comp.id);
+              return (
+                <label
+                  key={comp.id}
+                  onClick={() => toggleComp(comp.id)}
+                  className={`flex items-start gap-3 p-3 rounded-lg border transition-colors ${
+                    checked ? 'border-[#bfdbfe] bg-[#eff6ff]' : 'border-[#e2e8f0] bg-[#f8fafc]'
+                  } ${comp.required ? 'cursor-default' : 'cursor-pointer'}`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    readOnly
+                    disabled={comp.required}
+                    className="mt-0.5 accent-[#2563eb]"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-medium text-[#0f172a]">{comp.name}</span>
+                      <span className="text-xs text-[#94a3b8]">v{comp.version}</span>
+                      <span className="text-xs text-[#94a3b8]">{formatSize(comp.size)}</span>
+                      {comp.required && <span className="text-xs text-[#94a3b8]">必选</span>}
+                    </div>
+                    <p className="text-xs text-[#64748b] mt-0.5">{comp.description}</p>
                   </div>
-                )}
-              </div>
-            ) : (
-              <div className="text-sm">
-                <IconUpload className="w-8 h-8 text-[#94a3b8] mx-auto mb-2" />
-                <p className="text-[#64748b] font-medium">上传 PenMods.zip</p>
-                <p className="text-xs text-[#94a3b8] mt-1">留空将使用内置版本</p>
+                </label>
+              );
+            })}
+            {!catalog.length && !catalogLoading && !catalogError && (
+              <p className="text-xs text-[#94a3b8]">没有可安装的组件。</p>
+            )}
+          </div>
+
+          {/* 手动安装：拖入自己的文件 */}
+          <div className="mt-4 pt-4 border-t border-[#e2e8f0]">
+            <div className="flex items-center gap-2 mb-2">
+              <IconUpload className="w-3.5 h-3.5 text-[#64748b]" />
+              <span className="text-xs font-medium text-[#64748b]">手动安装</span>
+              <span className="text-[10px] text-[#94a3b8]">把文件拖进来，或点这里选择</span>
+              {manual && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); setManual(null); setManualError(null); }}
+                  className="ml-auto text-xs text-[#64748b] hover:text-[#0f172a]"
+                >
+                  清除
+                </button>
+              )}
+            </div>
+
+            <div
+              onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={handleDrop}
+              onClick={() => document.getElementById('manual-input')?.click()}
+              className={`rounded-lg border-2 border-dashed px-4 py-5 text-center cursor-pointer transition-colors ${
+                dragging
+                  ? 'border-[#2563eb] bg-[#eff6ff]'
+                  : manual
+                    ? 'border-[#86efac] bg-[#f0fdf4]'
+                    : 'border-[#e2e8f0] bg-[#f8fafc] hover:border-[#94a3b8]'
+              }`}
+            >
+              <input id="manual-input" type="file" accept=".zip,.so" className="hidden" onChange={handlePickManual} />
+              {manual ? (
+                <div>
+                  <IconCheck className="w-7 h-7 text-[#059669] mx-auto mb-1.5" />
+                  <p className="text-sm font-medium text-[#0f172a]">{manual.fileName}</p>
+                  <p className="text-xs text-[#64748b] mt-0.5">{manualKindText(manual)}</p>
+                </div>
+              ) : (
+                <div>
+                  <IconUpload className="w-7 h-7 text-[#94a3b8] mx-auto mb-1.5" />
+                  <p className="text-sm text-[#64748b]">
+                    {dragging ? '松手即可识别' : '拖入 PenMods 安装包 / 组件包 / 动态库'}
+                  </p>
+                  <p className="text-[11px] text-[#94a3b8] mt-1">
+                    支持 update_vX.zip、components 里的组件 zip、含 patch.sh 的老式包、libPenMods.so
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {manualError && (
+              <div className="mt-2 text-xs text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-lg px-3 py-2">
+                {manualError}
               </div>
             )}
           </div>
+
           {/* 快速更新 libPenMods.so */}
-          <div className="mt-3 pt-3 border-t border-[#e2e8f0]">
+          <div className="mt-4 pt-4 border-t border-[#e2e8f0]">
             <div className="flex items-center gap-2 mb-2">
               <IconUpload className="w-3.5 h-3.5 text-[#64748b]" />
               <span className="text-xs font-medium text-[#64748b]">快速更新</span>
@@ -753,7 +999,7 @@ function App() {
             <div className="flex gap-2">
               <label className={`flex-1 flex items-center gap-2 px-3 py-2.5 border border-dashed border-[#e2e8f0] rounded-lg text-sm text-[#64748b] ${connMode === 'ssh' ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer hover:border-[#2563eb]'}`}>
                 <input type="file" accept=".so" className="hidden" onChange={handleSoUpload} disabled={connMode === 'ssh'} />
-                {updateSo ? <span className="text-[#059669]">{updateSoName}</span> : <span>选择 libPenModsd.so</span>}
+                {updateSo ? <span className="text-[#059669]">{updateSoName}</span> : <span>选择 libPenMods.so</span>}
               </label>
               {updateSo && (
                 <button onClick={() => { setUpdateSo(null); setUpdateSoName(''); }}
@@ -773,22 +1019,20 @@ function App() {
 
           {/* 安装选项 */}
           <div className="space-y-2 mb-5">
-            <label className="flex items-center gap-3 p-3 bg-[#f8fafc] rounded-lg cursor-pointer">
-              <input type="checkbox" checked disabled className="accent-[#2563eb]" />
-              <div>
-                <span className="text-sm font-medium text-[#0f172a]">PenMods 核心</span>
-                <span className="text-xs text-[#94a3b8] ml-2">必选</span>
-                <p className="text-xs text-[#64748b]">Mod 运行时、文件管理器、AI 助手等全部功能</p>
-              </div>
-            </label>
             <label className="flex items-center gap-3 p-3 bg-[#f8fafc] rounded-lg cursor-pointer"
               onClick={() => setSelectedCert(!selectedCert)}>
               <input type="checkbox" checked={selectedCert} readOnly className="accent-[#2563eb]" />
               <div>
                 <span className="text-sm font-medium text-[#0f172a]">SSL 证书</span>
-                <p className="text-xs text-[#64748b]">用于 AI 助手等联网功能</p>
+                <span className="text-xs text-[#94a3b8] ml-2">首次安装时选上</span>
+                <p className="text-xs text-[#64748b]">用于 AI 助手等联网功能；已装过 PenMods 的设备可跳过</p>
               </div>
             </label>
+            <p className="text-xs text-[#64748b] px-1">
+              {manual
+                ? `将按手动文件安装：${manualKindText(manual)}`
+                : `组件：${catalog.filter(c => selectedComps.has(c.id)).map(c => `${c.name} v${c.version}`).join('、') || '（未选择）'}`}
+            </p>
           </div>
 
           {/* 安装按钮 */}

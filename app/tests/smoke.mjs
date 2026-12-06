@@ -106,8 +106,9 @@ await attempt('ZIP 解析：丢弃 ../ 与绝对路径并告警', async () => {
   const paths = r.files.map((f) => f.remotePath);
   if (paths.some((p) => p.includes('evil') || p === '/etc/passwd')) return '没有拦住可疑路径: ' + paths.join(',');
   if (!r.warnings.some((w) => w.includes('可疑路径'))) return '没有告警';
+  // Rime 从 1.1.4 起不再随安装器分发，自定义包里的 Rime/ 目录按普通文件落到 Mod 目录
   const rime = r.files.find((f) => f.name === 'default.yaml');
-  if (!rime || rime.remotePath !== '/userdisk/Music/Rime/default.yaml') return 'Rime 映射错: ' + (rime && rime.remotePath);
+  if (!rime || rime.remotePath !== '/userdata/PenMods/Rime/default.yaml') return 'Rime 映射错: ' + (rime && rime.remotePath);
   return r.files.find((f) => f.name === 'patch.sh').executable ? true : 'patch.sh 未标记可执行';
 });
 
@@ -310,7 +311,7 @@ const INSTALL_FILES = [
 await attempt('正常安装：推送 → 脚本 → reboot → done', async () => {
   const adb = makeAdb();
   const states = [];
-  await new installerLib.Installer(adb, (s) => states.push(s)).install({ base: true, certs: true, rime: false }, INSTALL_FILES);
+  await new installerLib.Installer(adb, (s) => states.push(s)).install({ mode: 'legacy', components: [], legacyFiles: INSTALL_FILES, certs: true });
   const last = states[states.length - 1];
   if (last.phase !== 'done') return '最后状态 ' + last.phase + ': ' + last.log.slice(-1)[0];
   if (adb.pushes.length !== 3) return '推送 ' + adb.pushes.length + ' 个';
@@ -321,7 +322,7 @@ await attempt('正常安装：推送 → 脚本 → reboot → done', async () =
 await attempt('推送失败：中止安装并报错，不跑脚本', async () => {
   const adb = makeAdb({ failPath: 'libPenMods.so' });
   const states = [];
-  await new installerLib.Installer(adb, (s) => states.push(s)).install({ base: true, certs: true, rime: false }, INSTALL_FILES);
+  await new installerLib.Installer(adb, (s) => states.push(s)).install({ mode: 'legacy', components: [], legacyFiles: INSTALL_FILES, certs: true });
   const err = states.find((s) => s.phase === 'error');
   if (!err) return '没有 error 状态';
   if (states.some((s) => s.phase === 'done')) return '竟然报了 done';
@@ -330,23 +331,147 @@ await attempt('推送失败：中止安装并报错，不跑脚本', async () =>
 await attempt('脚本步骤失败：报 error 并指名哪一步', async () => {
   const adb = makeAdb({ codes: [0, 0, 0, 0, 0, 1] });
   const states = [];
-  await new installerLib.Installer(adb, (s) => states.push(s)).install({ base: true, certs: true, rime: false }, INSTALL_FILES);
+  await new installerLib.Installer(adb, (s) => states.push(s)).install({ mode: 'legacy', components: [], legacyFiles: INSTALL_FILES, certs: true });
   const err = states.find((s) => s.phase === 'error');
   if (!err || !/步骤失败/.test(err.log.at(-1))) return '没有步骤失败提示: ' + (err ? err.log.at(-1) : '无 error');
-  return /reboot/.test(adb.ptyRef.received.at(-1)) ? true : '失败后没有重启';
+  // 有步骤失败时不应该再重启设备：半装状态下重启只会让用户更难恢复
+  return /reboot/.test(adb.ptyRef.received.at(-1)) ? '失败后仍然重启了' : true;
 });
 await attempt('不装证书：不推 CA.zip、不跑证书步骤', async () => {
   const adb = makeAdb();
   const states = [];
-  await new installerLib.Installer(adb, (s) => states.push(s)).install({ base: true, certs: false, rime: false }, INSTALL_FILES);
+  await new installerLib.Installer(adb, (s) => states.push(s)).install({ mode: 'legacy', components: [], legacyFiles: INSTALL_FILES, certs: false });
   if (adb.pushes.includes('/userdisk/CA.zip')) return '仍然推了 CA.zip';
   if (adb.ptyRef.received.join('').includes('unzip')) return '仍然跑了证书步骤';
   return states.at(-1).phase === 'done' ? true : '最后状态 ' + states.at(-1).phase;
 });
 await attempt('每步都有超时，patch.sh 给足 5 分钟', async () => {
   const src = fs.readFileSync(path.join(appRoot, 'src', 'lib', 'installer.ts'), 'utf8');
-  const timeouts = [...src.matchAll(/timeoutMs:\s*([\d_]+)/g)].map((m) => Number(m[1].replace(/_/g, '')));
+  const timeouts = [...src.matchAll(/,\s*(\d[\d_]{3,})\s*,\s*'/g)].map((m) => Number(m[1].replace(/_/g, '')));
   return timeouts.length >= 6 && Math.max(...timeouts) >= 300_000 ? true : timeouts.join(', ');
+});
+
+
+await attempt('在线组件：stage 组件并把描述文件一起推上去', async () => {
+  const adb = makeAdb();
+  const states = [];
+  const comp = { id: 'player', name: '视频播放器', description: '', version: '1.0.6', size: 3, sha256: 'abc', md5: '', download: 'https://example.com/p.zip', note: '' };
+  await new installerLib.Installer(adb, (s) => states.push(s)).install({
+    mode: 'updater',
+    components: [{ comp, data: new Uint8Array([1, 2, 3]), sha256: 'deadbeef' }],
+    reboot: false,
+  });
+  const last = states[states.length - 1];
+  if (last.phase !== 'done') return '最后状态 ' + last.phase + ': ' + last.log.slice(-1);
+  const pushed = adb.pushes.join('\n');
+  if (!pushed.includes('/userdisk/PenMods/stage/player-1.0.6/player.zip')) return '没推 zip: ' + pushed;
+  if (!pushed.includes('/userdisk/PenMods/stage/player-1.0.6/player.json')) return '没推 descriptor';
+  const cmds = adb.ptyRef.received.join('');
+  if (!/penmods-update stage .*player\.json .*player\.zip/.test(cmds)) return '没有 stage 命令: ' + cmds.slice(0, 160);
+  if (!cmds.includes('status')) return '没有读 status';
+  return true;
+});
+await attempt('没有启动器时先跑完整包（bootstrap）', async () => {
+  const adb = makeAdb();
+  const states = [];
+  await new installerLib.Installer(adb, (s) => states.push(s)).install({
+    mode: 'updater',
+    components: [],
+    bootstrap: { name: 'update_v2.7.7.zip', data: new Uint8Array([9]) },
+    reboot: false,
+  });
+  if (!adb.pushes.some((p) => p.includes('bootstrap/update_v2.7.7.zip'))) return '没推完整包: ' + adb.pushes.join(',');
+  const cmds = adb.ptyRef.received.join('');
+  return /unzip -oq "update_v2\.7\.7\.zip" && sh _do_update\.sh/.test(cmds) ? true : '没跑 _do_update.sh: ' + cmds.slice(0, 160);
+});
+
+// ═══════════════ 3.5 PenMods 在线组件 ═══════════════
+section('3.5 PenMods 在线组件');
+
+const penmodsLib = await import(libPath('penmods'));
+
+await attempt('版本号比较', async () => {
+  if (penmodsLib.compareVersion('2.7.7', '2.7.6') !== 1) return '2.7.7 vs 2.7.6';
+  if (penmodsLib.compareVersion('1.0', '1.0.0') !== 0) return '缺位补 0';
+  if (penmodsLib.compareVersion('1.9', '1.10') !== -1) return '数字比较';
+  return true;
+});
+
+await attempt('解析组件清单：取最新版、跳过没有 sha256 的版本', async () => {
+  const items = penmodsLib.parseCatalog({
+    components: [
+      { id: 'core', name: 'x', versions: [
+        { version: [2, 7, 0], arch: 'aarch64', download: 'https://a/core-270.zip', sha256: 'a', size: 1 },
+        { version: [2, 7, 7], arch: 'aarch64', download: 'https://a/core-277.zip', sha256: 'b', size: 5, health_protocol: 1 },
+        { version: [2, 7, 8], arch: 'aarch64', download: 'https://a/core-278.zip', size: 5 },
+      ] },
+      { id: 'player', name: 'y', versions: [
+        { version: [1, 0, 6], arch: 'aarch64', download: 'http://bad/p.zip', sha256: 'c' },
+        { version: [1, 0, 5], arch: 'aarch64', download: 'https://a/p-105.zip', sha256: 'd' },
+      ] },
+      { id: 'mystery', name: 'z', versions: [
+        { version: [0, 1], arch: 'aarch64', download: 'https://a/z.zip', sha256: 'e' },
+      ] },
+    ],
+  });
+  if (items.length !== 3) return '组件数 ' + items.length;
+  const core = items.find((c) => c.id === 'core');
+  if (core.version !== '2.7.7') return 'core 版本 ' + core.version;
+  if (core.name !== 'PenMods 主程序') return 'core 名称 ' + core.name;
+  if (core.required !== true) return 'core 没标必选';
+  const player = items.find((c) => c.id === 'player');
+  if (player.version !== '1.0.5') return 'http 版本没被排除: ' + player.version;
+  if (items[0].id !== 'core') return '排序 ' + items.map((c) => c.id).join(',');
+  return true;
+});
+
+await attempt('descriptor 带 sha256 / 模型 / 健康协议', async () => {
+  const d = JSON.parse(penmodsLib.buildDescriptor(
+    { id: 'core', version: '2.7.7', sha256: 'x', md5: 'm', download: 'https://a/c.zip', note: '', healthProtocol: 1 },
+    'abc123',
+    1024,
+  ));
+  if (d.id !== 'core' || d.version !== '2.7.7') return 'id/version';
+  if (d.sha256 !== 'abc123' || d.size !== 1024) return 'sha256/size';
+  if (d.model !== 'YDP02X' || d.arch !== 'aarch64') return 'model/arch';
+  if (d.health_protocol !== 1) return 'health_protocol';
+  if (d.md5 !== 'm') return 'md5';
+  return true;
+});
+
+await attempt('手动文件识别：官方完整包 / 组件包 / 老式包 / .so / 无法识别', async () => {
+  const JSZip = (await import('jszip')).default;
+  const mk = async (name, entries) => {
+    const zip = new JSZip();
+    for (const e of entries) zip.file(e, 'x');
+    const buf = await zip.generateAsync({ type: 'uint8array' });
+    return new File([buf], name);
+  };
+
+  const upd = await penmodsLib.analyzeManualFile(await mk('update_v2.7.7.zip', ['_do_update.sh', 'core-package.zip']));
+  if (upd.kind !== 'update') return 'update: ' + upd.kind;
+
+  const comp = await penmodsLib.analyzeManualFile(await mk('ffmpegplayer-plugin.zip', ['FFmpegPlayer/libffmpegplayerplugin.so']));
+  if (comp.kind !== 'component' || comp.componentId !== 'player') return 'component: ' + comp.kind + '/' + comp.componentId;
+
+  const coreZip = await penmodsLib.analyzeManualFile(await mk('core_v2.7.7.zip', ['libPenMods.so', 'libPenModsResources.so']));
+  if (coreZip.kind !== 'component' || coreZip.componentId !== 'core') return 'core: ' + coreZip.kind + '/' + coreZip.componentId;
+
+  const legacy = await penmodsLib.analyzeManualFile(await mk('PenMods.zip', ['patch.sh', 'misc/init.sh', 'CA.zip']));
+  if (legacy.kind !== 'legacy') return 'legacy: ' + legacy.kind;
+
+  const so = await penmodsLib.analyzeManualFile(new File([new Uint8Array([1, 2])], 'libPenMods.so'));
+  if (so.kind !== 'so') return 'so: ' + so.kind;
+
+  const junk = await penmodsLib.analyzeManualFile(new File([new Uint8Array([1])], 'readme.txt'));
+  if (junk.kind !== 'unknown') return 'unknown: ' + junk.kind;
+  return true;
+});
+
+await attempt('大小格式化', async () => {
+  if (penmodsLib.formatSize(512) !== '512 B') return penmodsLib.formatSize(512);
+  if (!/KB$/.test(penmodsLib.formatSize(2048))) return penmodsLib.formatSize(2048);
+  return /MB$/.test(penmodsLib.formatSize(5 * 1024 * 1024)) ? true : 'MB';
 });
 
 // ═══════════════ 4. 本地服务 HTTP ═══════════════

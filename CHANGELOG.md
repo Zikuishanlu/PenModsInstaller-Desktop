@@ -1,5 +1,25 @@
 # 更新日志
 
+## 未发布
+
+新增
+
+- **PenMods 安装包改成在线获取**：从 [Lyrecoul/PenMods](https://github.com/Lyrecoul/PenMods)
+  最新 Release 读 `components.json`，按官方组件清单勾选安装 ——
+  `core`（主程序，必选）、`player`（视频播放器）、`mathjax`（公式渲染）、`ppocr`（PP-OCRv5），
+  每个包下载后按清单里的 `sha256` 校验。设备有更新启动器时交给它 `stage`、重启生效；
+  原厂首次安装仍走推库 + `patch.sh`。
+- **手动安装**：安装页可以拖入自己的文件，自动识别并安装 ——
+  官方完整包 `update_vX.zip`、组件 zip、含 `patch.sh` 的老式安装包、单个 `.so`。
+- 新增 `app/src/lib/penmods.ts`（Release 读取、清单解析、下载与校验、手动文件识别）。
+
+移除
+
+- **删掉随程序打包的 58MB 安装文件**：`public/files/` 只保留首次安装需要的
+  `patch.sh`、`misc/`、`CA.zip`（约 4MB）；`libPenMods.so` 与 `Rime/` 不再内置，
+  主库改为从 core 组件包里取，Rime 输入法不再随安装器分发。
+- 安装界面不再有「上传 PenMods.zip」输入框（由拖拽区替代）。
+
 ## v1.1.3 (2026-12-06)
 
 移除
