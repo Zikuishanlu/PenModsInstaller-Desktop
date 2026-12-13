@@ -23,3 +23,7 @@ src-upstream/
 .memsearch/
 .smoke-lib/
 RELEASE_NOTES.md
+
+# 本地构建缓存与临时产物
+.npm-cache/
+.tmp/
