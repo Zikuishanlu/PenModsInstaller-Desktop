@@ -1,0 +1,8 @@
+{
+    "id": "com.penmodsplugin.qq",
+    "name": "QQ",
+    "version": "1.0.0",
+    "author": "The_never_land",
+    "description": "词典笔上的 QQ 客户端（通过 OneBot v11 接口收发消息）",
+    "main_qml": "Main.qml"
+}

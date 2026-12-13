@@ -1,0 +1,15 @@
+{
+    "endpoint": "",
+    "token": "",
+    "pollInterval": 5,
+    "historyCount": 20,
+    "tzOffsetMinutes": 480,
+    "quick": [
+        "收到",
+        "好的",
+        "稍后回复你",
+        "谢谢！",
+        "我在用词典笔回复，打字慢请见谅",
+        "现在不方便，晚点联系你"
+    ]
+}
