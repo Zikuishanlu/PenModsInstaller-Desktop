@@ -8,7 +8,7 @@ import {
 import { ConcatStringStream, TextDecoderStream } from '@yume-chan/stream-extra';
 import { AdbDaemonWebUsbDevice } from '@yume-chan/adb-daemon-webusb';
 import { BrowserCredentialStore } from './credential-store';
-import type { DeviceConnection } from './device';
+import type { ChunkSource, DeviceConnection } from './device';
 
 export type DeviceStatus = 'idle' | 'connecting' | 'connected' | 'error';
 
@@ -455,6 +455,39 @@ async shellCommand(command: string): Promise<string> {
     // sync 会话必须 dispose，否则后续 sync 操作会卡在同一会话上
     try {
       await (sync.write)({ filename: remotePath, file: stream as any, permission: 0o755 });
+    } finally {
+      await Promise.resolve(sync.dispose()).catch(() => {});
+    }
+  }
+
+  /**
+   * 从「按需分块读取」的数据源推送文件 —— 视频那种几百 MB 的东西专用。
+   * ADB sync 每消费一块才回调 `source.read`，渲染进程里同时只有一块数据。
+   */
+  async pushFileFrom(
+    remotePath: string,
+    source: ChunkSource,
+    onProgress?: (pct: number) => void,
+  ): Promise<void> {
+    if (!this.adb) throw new Error('设备未连接');
+    this.emit({ type: 'log', message: '推送: ' + remotePath });
+    const totalSize = Math.max(1, source.size);
+    const CHUNK = 512 * 1024;
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        if (sent >= source.size) { controller.close(); return; }
+        const want = Math.min(CHUNK, source.size - sent);
+        const chunk = await source.read(sent, want);
+        if (!chunk.length) { controller.close(); return; }
+        sent += chunk.length;
+        controller.enqueue(chunk);
+        onProgress?.(Math.round((sent / totalSize) * 100));
+      },
+    });
+    const sync = await this.adb.sync();
+    try {
+      await (sync.write)({ filename: remotePath, file: stream as any, permission: 0o644 });
     } finally {
       await Promise.resolve(sync.dispose()).catch(() => {});
     }

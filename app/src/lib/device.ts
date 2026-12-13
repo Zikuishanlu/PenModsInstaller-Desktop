@@ -14,10 +14,21 @@ export interface RemoteFileEntry {
   permission: number;
 }
 
+/** 分块数据源：调用方按偏移量去取，源自己决定从哪读（视频模块从主进程按块读盘） */
+export interface ChunkSource {
+  size: number;
+  read(offset: number, length: number): Promise<Uint8Array>;
+}
+
 export interface DeviceConnection {
   shellCommand(cmd: string): Promise<string>;
   shellScript(script: string): Promise<string>;
   pushFile(data: Uint8Array, remotePath: string): Promise<void>;
+  /**
+   * 按需分块取数据地推送文件（视频那种几百 MB 的东西专用）。
+   * 实现必须「取一块写一块」，不能把整个文件读进内存。
+   */
+  pushFileFrom?(remotePath: string, source: ChunkSource, onProgress?: (pct: number) => void): Promise<void>;
   readDir(path: string): Promise<RemoteFileEntry[]>;
   readFile?(path: string): Promise<Uint8Array>;
   /**
@@ -42,6 +53,7 @@ export interface DeviceConnection {
 import {
   execCommand,
   sftpWriteFile,
+  sftpWriteFileStream,
   sftpReaddir,
   sftpReadFile,
   sftpMkdir,
@@ -100,6 +112,8 @@ export function createSSHConnection(): DeviceConnection {
     },
     pushFile: (data: Uint8Array, remotePath: string) =>
       sftpWriteFile(remotePath, data),
+    pushFileFrom: (remotePath: string, source, onProgress) =>
+      sftpWriteFileStream(remotePath, source.size, source.read, onProgress),
     readDir: async (path: string) => {
       try {
         const entries = await sftpReaddir(path);

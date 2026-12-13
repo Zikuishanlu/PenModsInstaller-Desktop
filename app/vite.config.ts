@@ -168,7 +168,7 @@ export default defineConfig({
     // 整个局域网开放一个免认证的 SSH 代理（默认用户名/密码还是设备出厂值）。
     host: '127.0.0.1', port: 5173, open: false,
     headers: {
-      'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; font-src 'self' data:;",
+      'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; img-src 'self' data: blob: https:; font-src 'self' data:;",
     },
   },
 });

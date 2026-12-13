@@ -234,6 +234,52 @@ async function sftpWriteFileLegacy(path: string, data: Uint8Array): Promise<void
   if (!r.ok) throw new Error('写入失败');
 }
 
+/** 每次从数据源拉多少：4MB 原样读进渲染层，再按 SFTP 的 128KB 分帧发出 */
+const STREAM_PULL_BYTES = 4 * 1024 * 1024;
+
+/**
+ * 从「按需分块读取」的数据源写文件 —— 视频推送用。
+ *
+ * `sftpWriteFile` 要求整个文件在内存里，一部 1080P 视频 300MB+ 会把渲染进程顶爆，
+ * 所以这里复用主进程已有的分块协议（begin → chunk(position) → end），
+ * 只是数据来源换成回调，取一块发一块。
+ */
+export async function sftpWriteFileStream(
+  path: string,
+  size: number,
+  read: (offset: number, length: number) => Promise<Uint8Array>,
+  onProgress?: (pct: number) => void,
+): Promise<void> {
+  const uploadId = 'u' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+  const begun = await sendMsg('sftp_write_begin', { uploadId, path }, { timeout: 10000 });
+  if (!begun || !begun.ok) throw new Error('分块上传不可用，请更新到最新版安装器');
+
+  try {
+    let sent = 0;
+    while (sent < size) {
+      const want = Math.min(STREAM_PULL_BYTES, size - sent);
+      const buf = await read(sent, want);
+      if (!buf.length) break;
+      for (let off = 0; off < buf.length; off += SFTP_CHUNK_BYTES) {
+        const chunk = buf.subarray(off, Math.min(off + SFTP_CHUNK_BYTES, buf.length));
+        const r = await sendMsg(
+          'sftp_write_chunk',
+          { uploadId, position: sent + off, data: bytesToBase64(chunk) },
+          { timeout: 60000 },
+        );
+        if (!r.ok) throw new Error('写入失败');
+      }
+      sent += buf.length;
+      onProgress?.(Math.round((sent / Math.max(1, size)) * 100));
+    }
+    const ended = await sendMsg('sftp_write_end', { uploadId }, { timeout: 60000 });
+    if (!ended.ok) throw new Error('写入失败');
+  } catch (e) {
+    await sendMsg('sftp_write_abort', { uploadId }, { timeout: 5000 }).catch(() => {});
+    throw e;
+  }
+}
+
 export async function sftpDelete(path: string): Promise<void> {
   const r = await sendMsg('sftp_delete', { path });
   if (!r.ok) throw new Error('删除失败');
