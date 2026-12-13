@@ -9,6 +9,7 @@ import { EnableSSH } from './pages/EnableSSH';
 import { PluginsHub } from './pages/hubs';
 import { OtaPage } from './pages/OtaPage';
 import { Settings } from './pages/Settings';
+import { VideoDownload } from './pages/VideoDownload';
 import { connectSSHProxy, disconnectSSH, setOnDisconnect } from './lib/ssh';
 import { getInstallFiles, getInstallFilesFromZip, type InstallFile } from './lib/files';
 import {
@@ -29,7 +30,7 @@ import {
 import type { ComponentPayload, InstallState } from './lib/installer';
 import { IconPackage, IconUsb, IconZap, IconCheck,
   IconRefresh, IconUpload, IconTerminal, IconX, IconFolder, IconShield,
-  IconSettings, type IconProps
+  IconSettings, IconVideo, type IconProps
 } from './components/icons';
 import { DisclaimerModal } from './components/DisclaimerModal';
 import { BRAND } from './lib/branding';
@@ -66,7 +67,7 @@ class FileManagerErrorBoundary extends Component<
 type Step = 'idle' | 'installing' | 'done' | 'error';
 
 /** 工具标签 */
-type ToolTab = 'penmods' | 'files' | 'plugins' | 'ssh' | 'enable-ssh' | 'ota' | 'settings';
+type ToolTab = 'penmods' | 'video' | 'files' | 'plugins' | 'ssh' | 'enable-ssh' | 'ota' | 'settings';
 
 interface NavTab {
   id: ToolTab;
@@ -96,6 +97,7 @@ function KeptTab({ tab, active, mounted, children }: {
 /** 侧边栏 · 常用功能 */
 const TABS_MAIN: NavTab[] = [
   { id: 'penmods', label: 'PenMods 安装', icon: IconZap },
+  { id: 'video', label: '视频', icon: IconVideo },
   { id: 'plugins', label: '插件安装', icon: IconPackage },
   { id: 'ssh', label: '终端', icon: IconTerminal },
   { id: 'files', label: '文件管理', icon: IconFolder },
@@ -1138,6 +1140,13 @@ function App() {
         )}
 
         </>
+        </KeptTab>
+        <KeptTab tab="video" active={activeTab === 'video'} mounted={mountedTabs}>
+          <VideoDownload
+            device={deviceConn}
+            connected={deviceStatus === 'connected'}
+            onOpenSettings={() => goTab('settings')}
+          />
         </KeptTab>
         <KeptTab tab="plugins" active={activeTab === 'plugins'} mounted={mountedTabs}>
           <PluginsHub

@@ -95,6 +95,16 @@ export function IconFolder({ className = 'w-5 h-5' }: { className?: string }) {
   );
 }
 
+/** 视频：圆角播放框里一个三角 */
+export function IconVideo({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <path d="M10 9.5l5 2.5-5 2.5z" />
+    </svg>
+  );
+}
+
 export function IconSettings({ className = 'w-5 h-5' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">

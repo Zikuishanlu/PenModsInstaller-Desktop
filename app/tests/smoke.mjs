@@ -488,6 +488,109 @@ await attempt('大小格式化', async () => {
   return /MB$/.test(penmodsLib.formatSize(5 * 1024 * 1024)) ? true : 'MB';
 });
 
+// ═══════════════ 3.6 B站 视频模块（纯函数，不联网）═══════════════
+section('3.6 B站 视频模块');
+
+const biliLib = await import(libPath('bilibili'));
+
+await attempt('输入解析：BV号 / 小写 bv / av号', () => {
+  const a = biliLib.parseBiliInput('BV1GJ411x7h7');
+  if (a.kind !== 'bvid' || a.bvid !== 'BV1GJ411x7h7') return 'BV: ' + JSON.stringify(a);
+  const b = biliLib.parseBiliInput('bv1GJ411x7h7');
+  if (b.kind !== 'bvid' || b.bvid !== 'BV1GJ411x7h7') return '小写 bv 没归一: ' + JSON.stringify(b);
+  const c = biliLib.parseBiliInput('av80433022');
+  if (c.kind !== 'av' || c.aid !== 80433022) return 'av: ' + JSON.stringify(c);
+  return true;
+});
+
+await attempt('输入解析：完整链接带 ?p=3 / b23.tv 短链 / 垃圾串', () => {
+  const u = biliLib.parseBiliInput('https://www.bilibili.com/video/BV1GJ411x7h7/?spm_id_from=333&p=3');
+  if (u.kind !== 'url' || u.bvid !== 'BV1GJ411x7h7' || u.page !== 3) return 'url: ' + JSON.stringify(u);
+  const s = biliLib.parseBiliInput('https://b23.tv/AbCdEf1');
+  if (s.kind !== 'short') return 'short: ' + JSON.stringify(s);
+  const bad = biliLib.parseBiliInput('随便写的什么');
+  if (bad.kind !== 'invalid' || bad.page !== 1) return 'invalid: ' + JSON.stringify(bad);
+  return true;
+});
+
+const sampleInfo = {
+  bvid: 'BV1GJ411x7h7',
+  aid: 1,
+  title: '【官方 MV】Never Gonna Give You Up - Rick Astley',
+  pic: '',
+  ownerName: 'UP',
+  duration: 213,
+  pages: [{ page: 1, cid: 137649199, part: 'P1', duration: 213 }],
+};
+
+await attempt('文件名：中文标题 / 非法字符 / ≤120 字节 / 空标题兜底', () => {
+  const normal = biliLib.videoFileName({ ...sampleInfo, title: '三体 第一集' }, 1, 64);
+  if (normal !== '三体 第一集 [P1] 720P.mp4') return normal;
+  const dirty = biliLib.videoFileName({ ...sampleInfo, title: 'a/b:c*d?"e"<f>|g' }, 2, 80);
+  if (/[<>:"/\\|?*]/.test(dirty)) return '还有非法字符: ' + dirty;
+  if (!/\[P2\] 1080P\.mp4$/.test(dirty)) return dirty;
+  const long = biliLib.videoFileName({ ...sampleInfo, title: '长'.repeat(200) }, 1, 112);
+  if (new TextEncoder().encode(long).length > 120) return '超长没截断: ' + long.length;
+  const empty = biliLib.videoFileName({ ...sampleInfo, title: '' }, 1, 64);
+  if (!empty.startsWith('BV1GJ411x7h7')) return '空标题兜底: ' + empty;
+  return true;
+});
+
+await attempt('playurl 归一化：durl 走单文件（720P 匿名）', () => {
+  const r = biliLib.normalizePlayInfo({
+    code: 0,
+    data: { quality: 64, accept_quality: [64, 16], durl: [{ order: 1, size: 51973319, url: 'https://x/a.mp4' }] },
+  });
+  if (r.mode !== 'durl' || r.quality !== 64 || r.size !== 51973319) return JSON.stringify(r);
+  if (r.accept.join(',') !== '64,16') return 'accept: ' + r.accept.join(',');
+  if (r.tracks) return 'durl 不该有 tracks';
+  return true;
+});
+
+await attempt('playurl 归一化：dash 双轨 + 体积估算 + 优先 avc', () => {
+  const r = biliLib.normalizePlayInfo({
+    code: 0,
+    data: {
+      quality: 80,
+      accept_quality: [112, 80, 64],
+      dash: {
+        duration: 213,
+        video: [
+          { id: 80, bandwidth: 1000, codecs: 'hev1.1.6.L120.90', width: 1920, height: 1080, baseUrl: 'https://x/v1.mp4' },
+          { id: 80, bandwidth: 2000, codecs: 'avc1.640028', width: 1920, height: 1080, baseUrl: 'https://x/v2.mp4' },
+          { id: 64, bandwidth: 900, codecs: 'avc1.64001F', width: 1280, height: 720, baseUrl: 'https://x/v3.mp4' },
+        ],
+        audio: [{ id: 30280, bandwidth: 300 }, { id: 30216, bandwidth: 100 }],
+      },
+    },
+  });
+  if (r.mode !== 'dash' || r.quality !== 80) return JSON.stringify({ mode: r.mode, quality: r.quality });
+  if (!r.tracks || r.tracks.video.length !== 3 || r.tracks.audio.length !== 2) return '轨数量 ' + JSON.stringify(r.tracks);
+  // 1080P 有两条：选码率高的 avc；音频选最大
+  if (biliLib.pickVideoTrack(r.tracks.video, 80).bandwidth !== 2000) return '没优先 avc';
+  if (biliLib.pickAudioTrack(r.tracks.audio).id !== 30280) return '音频选择错';
+  if (r.size !== Math.round(((2000 + 300) * 213) / 8)) return 'size=' + r.size;
+  return true;
+});
+
+await attempt('画质打标与时长格式化', () => {
+  if (biliLib.QUALITY_LABEL[64] !== '720P' || biliLib.QUALITY_LABEL[112] !== '1080P+') return '画质表';
+  if (biliLib.formatDuration(754) !== '12:34') return biliLib.formatDuration(754);
+  if (biliLib.formatDuration(3723) !== '1:02:03') return biliLib.formatDuration(3723);
+  return true;
+});
+
+await attempt('错误翻译：-404 / -403 / 断网', () => {
+  if (biliLib.friendlyBiliError(-404, '啥') !== '视频不存在或已删除') return '404: ' + biliLib.friendlyBiliError(-404, '啥');
+  if (!/SESSDATA/.test(biliLib.friendlyBiliError(-403, ''))) return '403: ' + biliLib.friendlyBiliError(-403, '');
+  if (!/连不上 B站/.test(biliLib.friendlyBiliError(0, 'getaddrinfo ENOTFOUND api.bilibili.com'))) return '网络';
+  // 主进程抛的错会被 Electron 包一层前缀，解包后仍要能翻
+  const parsed = biliLib.parseBiliError(
+    "Error invoking remote method 'penmods:bili-info': Error: bili:-404:啥",
+  );
+  return parsed.code === -404 ? true : JSON.stringify(parsed);
+});
+
 // ═══════════════ 4. 本地服务 HTTP ═══════════════
 section('4. 本地服务');
 

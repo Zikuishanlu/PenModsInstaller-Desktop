@@ -11,6 +11,8 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { startServer } = require('./server.cjs');
+// B站 视频下载：网络与落盘都在主进程做（CDN 必须带固定 Referer，不给 HTTP 服务开代理口子）
+const { registerBiliIpc } = require('./bili.cjs');
 
 // 启动日志：万一窗口没出来，用户可以在 %TEMP%\penmods-installer-boot.log 里看到卡在哪一步
 const BOOT_LOG = path.join(os.tmpdir(), 'penmods-installer-boot.log');
@@ -121,6 +123,8 @@ async function createWindow() {
       nodeIntegration: false,
       spellcheck: false,
       backgroundThrottling: false,
+      // 「视频」页内嵌 B站 浏览器用 <webview>；只在这个窗口里开启
+      webviewTag: true,
     },
   });
 
@@ -142,6 +146,20 @@ async function createWindow() {
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
+  });
+
+  // 内嵌 B站 浏览器（webview）：站内新窗口留在 webview 里，站外链接交给系统浏览器。
+  // 不这么写的话，点视频卡片会走 window.open，B站 的播放页就开不出来。
+  app.on('web-contents-created', (_e, contents) => {
+    if (contents.getType() !== 'webview') return;
+    contents.setWindowOpenHandler(({ url }) => {
+      if (/^https:\/\/([a-z0-9-]+\.)*bilibili\.com(\/|$|\?)/i.test(url) || /^https:\/\/b23\.tv\//i.test(url)) {
+        contents.loadURL(url);
+      } else if (/^https?:/i.test(url)) {
+        shell.openExternal(url);
+      }
+      return { action: 'deny' };
+    });
   });
   mainWindow.webContents.on('will-navigate', (event, url) => {
     const origin = `http://127.0.0.1:${localServer.port}`;
@@ -169,6 +187,9 @@ ipcMain.handle('penmods:open-external', (_e, url) => {
   if (typeof url === 'string' && /^https?:/i.test(url)) return shell.openExternal(url);
   return false;
 });
+
+// 视频模块的 IPC 全部集中在 bili.cjs，这里只把窗口句柄传进去（进度事件要 send 回来）
+registerBiliIpc(() => mainWindow);
 
 process.on('uncaughtException', (e) => {
   bootLog(`uncaughtException: ${(e && e.stack) || e}`);

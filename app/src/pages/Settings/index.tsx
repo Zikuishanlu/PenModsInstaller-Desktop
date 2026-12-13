@@ -3,7 +3,16 @@ import { ghGet, getToken, setToken } from '../../lib/github';
 import { BRAND } from '../../lib/branding';
 import { checkInstallerUpdate, type UpdateCheck } from '../../lib/updates';
 import {
-  IconCheck, IconEye, IconEyeOff, IconRefresh, IconSettings, IconShield, IconTrash,
+  BILI_LOCAL_KEYS,
+  DEFAULT_DEVICE_DIR,
+  loadBiliSettings,
+  saveBiliSettings,
+  subscribeBiliSettings,
+} from '../../lib/bili-settings';
+import { SESSDATA_KEY, clearSecret, getSecret, setSecret } from '../../lib/secret-store';
+import { isBiliAvailable, requireBili } from '../../lib/bili-client';
+import {
+  IconCheck, IconEye, IconEyeOff, IconRefresh, IconSettings, IconShield, IconTrash, IconVideo,
 } from '../../components/icons';
 
 /**
@@ -21,6 +30,8 @@ const LOCAL_KEYS = [
   'sshHost',
   'sshPort',
   'pluginsHubTab',
+  // 视频模块（保存目录 / 笔上目录 / 自动推送 / 并发数）
+  ...BILI_LOCAL_KEYS,
 ];
 
 function Card({
@@ -82,6 +93,26 @@ export function Settings(props: SettingsProps) {
   const [checkedAt, setCheckedAt] = useState('');
   // 本地数据
   const [cleared, setCleared] = useState(false);
+  // 视频
+  const [bili, setBili] = useState(loadBiliSettings);
+  const [sessdata, setSessdata] = useState('');
+  const [showSessdata, setShowSessdata] = useState(false);
+  const [sessdataSet, setSessdataSet] = useState(false);
+  const [sessMsg, setSessMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [ffmpeg, setFfmpeg] = useState<{ found: boolean; version?: string } | null>(null);
+  const [ffmpegBusy, setFfmpegBusy] = useState(false);
+
+  // 视频页改了设置（例如在那边换了目录）也要同步过来
+  useEffect(() => subscribeBiliSettings(setBili), []);
+
+  useEffect(() => {
+    void getSecret(SESSDATA_KEY).then((v) => setSessdataSet(!!v));
+  }, []);
+
+  useEffect(() => {
+    if (!isBiliAvailable()) return;
+    void requireBili().ffmpeg().then(setFfmpeg).catch(() => setFfmpeg({ found: false }));
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -159,14 +190,67 @@ export function Settings(props: SettingsProps) {
     }
   };
 
+  /** SESSDATA 只进 IndexedDB，不进 localStorage */
+  const saveSessdata = async () => {
+    const value = sessdata.trim();
+    try {
+      await setSecret(SESSDATA_KEY, value);
+      setSessdataSet(!!value);
+      setSessdata('');
+      setSessMsg({ kind: 'ok', text: value ? '已保存，1080P 现在可以下载了' : '已清除 SESSDATA' });
+      // 触发一次设置变更通知，视频页据此刷新「能不能下 1080P」
+      saveBiliSettings({});
+    } catch (e) {
+      setSessMsg({ kind: 'error', text: '保存失败：' + (e instanceof Error ? e.message : String(e)) });
+    }
+  };
+
+  const clearSessdata = async () => {
+    try {
+      await setSecret(SESSDATA_KEY, '');
+      setSessdata('');
+      setSessdataSet(false);
+      setSessMsg({ kind: 'ok', text: '已清除 SESSDATA，之后只能下 720P' });
+      saveBiliSettings({});
+    } catch (e) {
+      setSessMsg({ kind: 'error', text: '清除失败：' + (e instanceof Error ? e.message : String(e)) });
+    }
+  };
+
+  const pickBiliDir = async () => {
+    try {
+      const dir = await requireBili().pickDir();
+      if (dir) setBili(saveBiliSettings({ dir }));
+    } catch (e) {
+      setSessMsg({ kind: 'error', text: '选目录失败：' + (e instanceof Error ? e.message : String(e)) });
+    }
+  };
+
+  const detectFfmpeg = async () => {
+    if (!isBiliAvailable()) return;
+    setFfmpegBusy(true);
+    try {
+      setFfmpeg(await requireBili().ffmpeg());
+    } catch {
+      setFfmpeg({ found: false });
+    } finally {
+      setFfmpegBusy(false);
+    }
+  };
+
   const clearLocal = () => {
     const ok = window.confirm(
-      '清除本应用保存在本机的设置？\n\n会清掉：GitHub Token、默认连接方式、SSH 主机与端口、页签记忆。\n（不会动设备上的任何文件，也不会清安装日志）',
+      '清除本应用保存在本机的设置？\n\n会清掉：GitHub Token、默认连接方式、SSH 主机与端口、页签记忆、\n视频保存目录与 B站 SESSDATA。\n（不会动设备上的文件，也不会删已下载的视频）',
     );
     if (!ok) return;
     for (const key of LOCAL_KEYS) {
       try { localStorage.removeItem(key); } catch { /* 隐私模式 */ }
     }
+    // SESSDATA 在 IndexedDB 里，同样要清 —— 它是登录态，不能留在机器上
+    void clearSecret(SESSDATA_KEY);
+    setSessdataSet(false);
+    setSessdata('');
+    setBili(loadBiliSettings());
     setTokenState('');
     setRate(null);
     setCleared(true);
@@ -302,6 +386,130 @@ export function Settings(props: SettingsProps) {
         )}
       </Card>
 
+      {/* ── 视频 ── */}
+      <Card
+        title="视频"
+        desc="B站 视频下载到哪个目录、推到笔上哪个目录，以及 1080P 需要的登录态。"
+        icon={<IconVideo className="w-4 h-4" />}
+      >
+        <div className="space-y-3">
+          <div>
+            <label className="text-[10px] text-[#94a3b8] block mb-1">保存目录（本机）</label>
+            <div className="flex gap-2">
+              <input
+                value={bili.dir}
+                readOnly
+                placeholder={isBiliAvailable() ? '默认：下载目录\PenMods视频' : '仅桌面端可用'}
+                className="flex-1 px-3 py-2 text-xs border border-[#e2e8f0] rounded-lg outline-none bg-[#f8fafc] text-[#334155] font-mono truncate"
+              />
+              <button
+                onClick={() => void pickBiliDir()}
+                disabled={!isBiliAvailable()}
+                className="text-[11px] px-3 py-2 border border-[#e2e8f0] rounded-lg text-[#64748b] hover:bg-[#f8fafc] flex-shrink-0 disabled:opacity-40"
+              >
+                更改
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-[10px] text-[#94a3b8] block mb-1">笔上目录（推送目标）</label>
+              <input
+                value={bili.deviceDir}
+                onChange={(e) => setBili(saveBiliSettings({ deviceDir: e.target.value }))}
+                placeholder={DEFAULT_DEVICE_DIR}
+                spellCheck={false}
+                className="w-full px-3 py-2 text-xs border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] font-mono"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] text-[#94a3b8] block mb-1">同时下载数</label>
+              <select
+                value={bili.parallel}
+                onChange={(e) => setBili(saveBiliSettings({ parallel: Number(e.target.value) }))}
+                className="w-full px-3 py-2 text-xs border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] bg-white"
+              >
+                {[1, 2, 3].map((n) => (
+                  <option key={n} value={n}>{n} 个</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={bili.autoPush}
+              onChange={() => setBili(saveBiliSettings({ autoPush: !bili.autoPush }))}
+              className="accent-[#2563eb]"
+            />
+            <span className="text-[11px] text-[#0f172a]">下载完成后自动推送到笔</span>
+            <span className="text-[10px] text-[#94a3b8]">默认关闭；没合并的双轨文件不会自动推</span>
+          </label>
+
+          <div className="border-t border-[#e2e8f0] pt-3 space-y-2">
+            <label className="text-[10px] text-[#94a3b8] block">SESSDATA（1080P 需要）</label>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <input
+                  value={sessdata}
+                  onChange={(e) => setSessdata(e.target.value)}
+                  type={showSessdata ? 'text' : 'password'}
+                  placeholder={sessdataSet ? '已保存（重新输入可覆盖）' : '粘贴 SESSDATA'}
+                  spellCheck={false}
+                  className="w-full px-3 py-2 pr-9 text-xs border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowSessdata((v) => !v)}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[#94a3b8] hover:text-[#0f172a] p-0.5"
+                  title={showSessdata ? '隐藏' : '显示'}
+                >
+                  {showSessdata ? <IconEyeOff className="w-4 h-4" /> : <IconEye className="w-4 h-4" />}
+                </button>
+              </div>
+              <button
+                onClick={() => void saveSessdata()}
+                className="text-[11px] px-3 py-2 bg-[#0f172a] text-white rounded-lg hover:bg-[#1e293b] flex-shrink-0"
+              >
+                保存
+              </button>
+              {sessdataSet && (
+                <button
+                  onClick={() => void clearSessdata()}
+                  className="text-[11px] px-3 py-2 border border-[#fecaca] text-[#dc2626] rounded-lg hover:bg-[#fef2f2] flex-shrink-0"
+                >
+                  清除
+                </button>
+              )}
+            </div>
+            <p className="text-[10px] text-[#94a3b8]">
+              最省事的办法：打开「视频 → 浏览」，在里面正常登录 B站，登录态会自动带过来，这里就能看到「已保存」。
+              也可以手动填：浏览器登录 B站 → F12 → Application → Cookies → 复制 <code className="bg-[#f1f5f9] px-1 rounded">SESSDATA</code>。
+              只用于拉 1080P，存在本机 IndexedDB 里，不写 localStorage、不上传。
+            </p>
+            {sessMsg && <Hint kind={sessMsg.kind}>{sessMsg.text}</Hint>}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="text-[10px] text-[#94a3b8]">ffmpeg</span>
+            {ffmpeg?.found ? (
+              <span className="text-[#15803d]">已找到{ffmpeg.version ? ` · ${ffmpeg.version.replace(/^ffmpeg version /, '')}` : ''}</span>
+            ) : (
+              <span className="text-[#b45309]">未找到（1080P 只能下载不合并）</span>
+            )}
+            <button
+              onClick={() => void detectFfmpeg()}
+              disabled={ffmpegBusy || !isBiliAvailable()}
+              className="ml-auto text-[10px] px-2.5 py-1 border border-[#e2e8f0] rounded-lg text-[#64748b] hover:bg-[#f8fafc] flex items-center gap-1 disabled:opacity-50"
+            >
+              <IconRefresh className={`w-3 h-3 ${ffmpegBusy ? 'animate-spin' : ''}`} /> 重新检测
+            </button>
+          </div>
+        </div>
+      </Card>
+
       {/* ── 本地数据 ── */}
       <Card
         title="本地数据"
@@ -316,7 +524,7 @@ export function Settings(props: SettingsProps) {
             <IconTrash className="w-3.5 h-3.5" /> 清除本地设置
           </button>
           <span className="text-[10px] text-[#94a3b8]">
-            GitHub Token / 连接方式 / SSH 地址 / 页签记忆
+            GitHub Token / 连接方式 / SSH 地址 / 页签记忆 / 视频设置 / SESSDATA
           </span>
         </div>
         {cleared && (
