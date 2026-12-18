@@ -4,6 +4,7 @@ import {
   basename,
   decodeZipName,
   pickMetadata,
+  pickMetadataUnder,
   resolveName,
   sanitizePluginName,
   safeJoin,
@@ -85,6 +86,39 @@ describe('plugin-install helpers', () => {
 
     it('ignores case for metadata.json', () => {
       expect(pickMetadata(['Metadata.json'])).toBe('Metadata.json');
+    });
+  });
+
+  describe('pickMetadataUnder', () => {
+    // GitHub 仓库 zip 的顶层会多一层「仓库-分支/」
+    const repoZip = [
+      'PenModsInstaller-Desktop-main/README.md',
+      'PenModsInstaller-Desktop-main/penmods-plugin-dev/assets/plugin-template/metadata.json',
+      'PenModsInstaller-Desktop-main/plugins/qq/com.penmodsplugin.qq/metadata.json',
+      'PenModsInstaller-Desktop-main/plugins/qq/com.penmodsplugin.qq/Main.qml',
+    ];
+
+    it('只认指定目录下的 metadata.json，不被同级深度的模板带偏', () => {
+      expect(pickMetadataUnder(repoZip, 'plugins/qq/com.penmodsplugin.qq'))
+        .toBe('PenModsInstaller-Desktop-main/plugins/qq/com.penmodsplugin.qq/metadata.json');
+    });
+
+    it('忽略目录两端的斜杠', () => {
+      expect(pickMetadataUnder(repoZip, '/plugins/qq/com.penmodsplugin.qq/'))
+        .toBe('PenModsInstaller-Desktop-main/plugins/qq/com.penmodsplugin.qq/metadata.json');
+    });
+
+    it('指定目录不存在时返回 null', () => {
+      expect(pickMetadataUnder(repoZip, 'plugins/qq/nope')).toBeNull();
+    });
+
+    it('目录为空时退化为全包自动挑选', () => {
+      expect(pickMetadataUnder(repoZip, '')).toBe(pickMetadata(repoZip));
+    });
+
+    it('多个命中时取层级最浅的', () => {
+      const paths = ['a/plugin/metadata.json', 'a/plugin/deep/plugin/metadata.json'];
+      expect(pickMetadataUnder(paths, 'plugin')).toBe('a/plugin/metadata.json');
     });
   });
 

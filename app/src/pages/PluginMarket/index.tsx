@@ -76,7 +76,7 @@ export function PluginMarket({ conn, connected, onLog }: PluginMarketProps) {
       const bytes = await downloadBytes(p.zipUrl, (prog) => {
         setStage({ phase: '下载插件…', received: prog.received, total: prog.total });
       });
-      await installPluginBytes(conn, bytes, onLog, setStage);
+      await installPluginBytes(conn, bytes, onLog, setStage, p.metaDir);
       await refreshInstalled();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -205,7 +205,8 @@ export function PluginMarket({ conn, connected, onLog }: PluginMarketProps) {
 }`}</pre>
           <p className="text-[11px] text-[#94a3b8]">
             想加插件就把它加到 <code className="bg-[#f1f5f9] px-1 rounded">app/src/lib/market.ts</code> 的
-            <code className="bg-[#f1f5f9] px-1 rounded">FEATURED_PLUGINS</code>；也可以点「设置」用 ZIP 直链安装。
+            <code className="bg-[#f1f5f9] px-1 rounded">FEATURED_PLUGINS</code>（插件不在仓库根目录时用 <code className="bg-[#f1f5f9] px-1 rounded">owner/repo#目录</code> 指定）；
+            也可以点「设置」用 ZIP 直链安装。
           </p>
         </div>
       )}

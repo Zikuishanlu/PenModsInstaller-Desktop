@@ -11,12 +11,17 @@ export interface InstallStage {
   total?: number;
 }
 
-/** 把任意 zip 字节流当插件安装（市场下载 / 手动 URL 都走这里） */
+/**
+ * 把任意 zip 字节流当插件安装（市场下载 / 手动 URL 都走这里）。
+ * rootDir 是插件在仓库里的目录（市场探测出的 metadata.json 所在目录）；
+ * 传了就只认这个目录，避免仓库里其它 metadata.json（如脚手架模板）被当成插件。
+ */
 export async function installPluginBytes(
   conn: DeviceConnection,
   bytes: Uint8Array,
   onLog: (msg: string) => void,
   onStage?: (s: InstallStage) => void,
+  rootDir = '',
 ): Promise<string> {
   if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
     throw new Error('下载到的内容不是 ZIP（可能是 GitHub 返回的错误页）');
@@ -24,7 +29,7 @@ export async function installPluginBytes(
   onStage?.({ phase: '解析插件…' });
   const JSZipMod = (await import('jszip')).default;
   const zip = await JSZipMod.loadAsync(bytes);
-  const pkg = await parsePluginFromZip(zip);
+  const pkg = await parsePluginFromZip(zip, rootDir);
   onLog(`识别为插件：${pkg.name} v${pkg.meta.version || '?'}（${pkg.files.length} 个文件）`);
   const target = await installPlugin(conn, pkg, (p: InstallProgress) => {
     onStage?.({ phase: p.file, received: p.done, total: p.total });

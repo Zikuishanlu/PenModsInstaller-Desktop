@@ -77,6 +77,23 @@ export function pickMetadata(paths: string[]): string | null {
 }
 
 /**
+ * 只在指定的插件目录里找 metadata.json（市场安装用：市场已经探测出插件目录，
+ * 而整个仓库的 zip 里可能还带着别的 metadata.json，比如插件脚手架模板）。
+ * rootDir 是相对仓库根的目录（如 "plugins/qq/com.example.qq"）；
+ * zip 顶层会多一层 "仓库-分支/"，所以按路径后缀匹配，取层级最浅的一个。
+ * rootDir 为空（插件在仓库根）时退化为 pickMetadata。
+ */
+export function pickMetadataUnder(paths: string[], rootDir: string): string | null {
+  const dir = String(rootDir || '').replace(/^\/+|\/+$/g, '');
+  if (!dir) return pickMetadata(paths);
+  const suffix = '/' + dir.toLowerCase() + '/metadata.json';
+  const cands = paths.filter(p => p.toLowerCase().endsWith(suffix));
+  if (cands.length === 0) return null;
+  cands.sort((a, b) => a.split('/').length - b.split('/').length);
+  return cands[0];
+}
+
+/**
  * 安装目录名只保留字母/数字/汉字/点/横线/下划线。
  * metadata.json 来自插件作者（也可能来自市场下载的 ZIP），裸拼进 shell 命令
  * 就能注入 `a";reboot;#`；名字是 `..` 还会把 targetDir 抬到母目录。
@@ -148,11 +165,19 @@ async function buildPackage(
 
 // ── 来源 1：ZIP ──
 
-export async function parsePluginFromZip(zip: JSZip): Promise<PluginPackage> {
+/**
+ * 从 ZIP 解析插件。rootDir 指定时只认该目录下的 metadata.json（见 pickMetadataUnder）；
+ * 不指定时在整个压缩包里自动挑（本地 ZIP / ZIP 直链安装用）。
+ */
+export async function parsePluginFromZip(zip: JSZip, rootDir = ''): Promise<PluginPackage> {
   const fileEntries = Object.values(zip.files).filter(f => !f.dir);
   const paths = fileEntries.map(f => f.name);
-  const metaPath = pickMetadata(paths);
-  if (!metaPath) throw new Error('压缩包内未找到 metadata.json，这可能不是有效的 PenMods 插件包');
+  const metaPath = pickMetadataUnder(paths, rootDir);
+  if (!metaPath) {
+    throw new Error(rootDir
+      ? `压缩包内未找到 ${rootDir.replace(/^\/+|\/+$/g, '')}/metadata.json，这可能不是有效的 PenMods 插件包`
+      : '压缩包内未找到 metadata.json，这可能不是有效的 PenMods 插件包');
+  }
 
   const byName = new Map(fileEntries.map(f => [f.name, f]));
   return buildPackage(

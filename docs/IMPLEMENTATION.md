@@ -166,15 +166,18 @@ this.transport = await AdbDaemonTransport.authenticate({
 
 ### 5.3 插件市场（桌面版新增）
 
-因为插件仓库没有任何统一 registry，本桌面版用「扫 GitHub 仓库内容」来发现插件（`src/lib/market.ts`）：
+因为插件仓库没有任何统一 registry，本桌面版用「读内置清单 + 扫仓库内容」来发现插件（`src/lib/market.ts`）：
 
-1. `GET /users/<owner>/repos` 列出仓库（过滤 fork/archived）；
-2. 对每个仓库看**根目录**和**一级子目录** `plugin|plugins|src|app|source` 有没有 `metadata.json`；
+1. 清单 `FEATURED_PLUGINS` 列出仓库，每项写 `owner/repo`，或 `owner/repo#插件目录`；
+2. 没指定目录时，看**根目录**和**一级子目录** `plugin|plugins|src|app|source` 有没有 `metadata.json`；
+   指定了目录（如 QQ 插件在 `plugins/qq/com.penmodsplugin.qq/`，两级目录深）就直接读该目录，不再探测；
 3. 有就拉 `raw` 解析成一张卡片（名字/版本/作者/图标/星数）；
 4. 安装时下载 `https://codeload.github.com/<owner>/<repo>/zip/refs/heads/<branch>` 整仓 zip，
-   走 `installPluginBytes()`：校验 PK 头 → `JSZip.loadAsync` → `parsePluginFromZip` → `installPlugin`。
+   走 `installPluginBytes()`：校验 PK 头 → `JSZip.loadAsync` → `parsePluginFromZip`（只认第 2 步找到的目录，
+   仓库里其它 `metadata.json` 不会被当成插件）→ `installPlugin`。
 
-> 所以「发布一个插件」= 把插件推到 GitHub，并在仓库根（或 `plugin/`、`src/` 之类的子目录）放一个 `metadata.json`。
+> 所以「发布一个插件」= 把插件推到 GitHub，并在仓库根（或 `plugin/`、`src/` 之类的子目录）放一个 `metadata.json`；
+> 放得更深的话，在清单里用 `owner/repo#目录` 指定。
 
 ---
 

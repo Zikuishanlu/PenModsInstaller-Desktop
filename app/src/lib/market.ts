@@ -5,12 +5,32 @@
  * GitHub 没有插件话题（topics）时，只能靠内容识别，因此这里做了两级探测：
  *   1. 仓库根目录 metadata.json
  *   2. 一级子目录（plugin/ plugins/ src/ app/）里的 metadata.json
+ * 插件放在更深的目录、或者仓库里还有别的 metadata.json 时，在清单里用
+ * `owner/repo#目录` 直接指定插件目录，跳过探测。
  */
 import {
   getRepo, listContents, readRepoText, rawUrl, repoZipUrl,
   type GhRepo, type GhContent,
 } from './github';
-import type { PluginMeta } from './plugin-install';
+import { dirname, resolveName, type PluginMeta } from './plugin-install';
+
+/** 市场清单里的一项 */
+export interface PluginSpec {
+  owner: string;
+  repo: string;
+  /** 插件目录（相对仓库根）；未指定时自动探测 */
+  dir: string;
+}
+
+/**
+ * 解析清单项：`owner/repo` 或 `owner/repo#插件目录`。
+ * 目录两端的斜杠会被去掉；格式不对返回 null。
+ */
+export function parsePluginSpec(spec: string): PluginSpec | null {
+  const m = /^\s*([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)(?:#(.*))?\s*$/.exec(spec);
+  if (!m) return null;
+  return { owner: m[1], repo: m[2], dir: (m[3] || '').replace(/^\/+|\/+$/g, '') };
+}
 
 export interface MarketPlugin {
   key: string;
@@ -31,13 +51,16 @@ export interface MarketPlugin {
 }
 
 /**
- * 插件市场的内容就是这些仓库（owner/repo），想加减插件改这个数组。
- * 所以来自不同作者的插件也能在同一个市场里看到。
+ * 插件市场的内容就是这些仓库，想加减插件改这个数组。
+ * 每项写 `owner/repo`；插件不在仓库根目录（或一级子目录）时写成
+ * `owner/repo#插件目录`。来自不同作者的插件也能在同一个市场里看到。
  */
 export const FEATURED_PLUGINS = [
   'skdkzzx/youdao-pen-reader',
   'Haikure/BiliPocket',
   'fjw2664658647-source/penmods-qqmusic',
+  // QQ 插件放在本仓库的二级目录下，直接指定目录
+  'Zikuishanlu/PenModsInstaller-Desktop#plugins/qq/com.penmodsplugin.qq',
 ];
 
 const pluginCache = new Map<string, { at: number; data: MarketPlugin[] }>();
@@ -57,48 +80,39 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R
   return out;
 }
 
-function metaDirOf(metaPath: string): string {
-  const i = metaPath.lastIndexOf('/');
-  return i >= 0 ? metaPath.slice(0, i) : '';
-}
-
-function installNameOf(meta: PluginMeta, fallback: string): string {
-  const icon = typeof meta.icon === 'string' ? meta.icon : '';
-  const m = /plugins\/([^/]+)\//i.exec(icon);
-  if (m) return m[1];
-  if (typeof meta.id === 'string' && /^[a-z0-9._-]+$/i.test(meta.id)) {
-    const tail = meta.id.split('.').pop() || '';
-    if (tail) return tail;
-  }
-  return fallback;
-}
-
-/** 探测单个仓库是否是插件仓库 */
-async function inspectPlugin(owner: string, repo: GhRepo): Promise<MarketPlugin | null> {
-  let root: GhContent[];
-  try {
-    root = await listContents(owner, repo.name);
-  } catch (e) {
-    console.warn('[market] listContents 失败', repo.name, e instanceof Error ? e.message : String(e));
-    return null;
-  }
-  const hasRootMeta = root.some(c => c.type === 'file' && c.name === 'metadata.json');
+/**
+ * 探测单个仓库是不是插件仓库。dir 是清单里显式指定的插件目录，传了就不再探测。
+ */
+export async function inspectPlugin(owner: string, repo: GhRepo, dir = ''): Promise<MarketPlugin | null> {
   let metaPath = '';
   let metaText = '';
 
-  if (hasRootMeta) {
-    metaPath = 'metadata.json';
+  if (dir) {
+    metaPath = dir + '/metadata.json';
   } else {
-    const candidates = root
-      .filter(c => c.type === 'dir')
-      .filter(c => /^(plugin|plugins|src|app|source)$/i.test(c.name) || /plugin/i.test(c.name));
-    for (const dir of candidates.slice(0, 2)) {
-      let sub: GhContent[] = [];
-      try { sub = await listContents(owner, repo.name, dir.name); } catch { continue; }
-      const hit = sub.find(c => c.type === 'file' && c.name === 'metadata.json');
-      if (hit) { metaPath = dir.name + '/metadata.json'; break; }
+    let root: GhContent[];
+    try {
+      root = await listContents(owner, repo.name);
+    } catch (e) {
+      console.warn('[market] listContents 失败', repo.name, e instanceof Error ? e.message : String(e));
+      return null;
     }
-    if (!metaPath) return null;
+    const hasRootMeta = root.some(c => c.type === 'file' && c.name === 'metadata.json');
+
+    if (hasRootMeta) {
+      metaPath = 'metadata.json';
+    } else {
+      const candidates = root
+        .filter(c => c.type === 'dir')
+        .filter(c => /^(plugin|plugins|src|app|source)$/i.test(c.name) || /plugin/i.test(c.name));
+      for (const sub of candidates.slice(0, 2)) {
+        let listing: GhContent[] = [];
+        try { listing = await listContents(owner, repo.name, sub.name); } catch { continue; }
+        const hit = listing.find(c => c.type === 'file' && c.name === 'metadata.json');
+        if (hit) { metaPath = sub.name + '/metadata.json'; break; }
+      }
+      if (!metaPath) return null;
+    }
   }
 
   try {
@@ -115,9 +129,9 @@ async function inspectPlugin(owner: string, repo: GhRepo): Promise<MarketPlugin 
     return null;
   }
 
-  const dir = metaDirOf(metaPath);
+  const metaDir = dirname(metaPath);
   const iconFile = /plugins\/[^/]+\/(.+)$/i.exec(String(meta.icon || ''))?.[1] || 'icon.png';
-  const iconUrl = rawUrl(owner, repo.name, repo.default_branch, dir ? `${dir}/${iconFile}` : iconFile);
+  const iconUrl = rawUrl(owner, repo.name, repo.default_branch, metaDir ? `${metaDir}/${iconFile}` : iconFile);
 
   return {
     key: `${owner}/${repo.name}`,
@@ -125,7 +139,9 @@ async function inspectPlugin(owner: string, repo: GhRepo): Promise<MarketPlugin 
     repo: repo.name,
     branch: repo.default_branch,
     name: String(meta.name || repo.name),
-    installName: installNameOf(meta, repo.name),
+    // 与真正安装时用的规则保持一致（icon 里的目录 → metadata 所在目录名 → id），
+    // 否则装完以后市场会因为它算出来的目录名和设备上的对不上而显示「未安装」
+    installName: resolveName(meta, metaDir),
     version: String(meta.version || ''),
     author: String(meta.author || owner),
     description: String(meta.description || repo.description || ''),
@@ -133,7 +149,7 @@ async function inspectPlugin(owner: string, repo: GhRepo): Promise<MarketPlugin 
     updatedAt: repo.pushed_at || repo.updated_at,
     zipUrl: repoZipUrl(owner, repo.name, repo.default_branch),
     iconUrl,
-    metaDir: dir,
+    metaDir,
     meta,
   };
 }
@@ -148,13 +164,13 @@ export async function discoverPlugins(
 
   onProgress?.(`正在读取内置插件清单（${FEATURED_PLUGINS.length} 个仓库）…`);
   const failures: string[] = [];
-  const found = await mapLimit(FEATURED_PLUGINS, 3, async (spec) => {
-    const [o, name] = spec.split('/');
-    if (!o || !name) return null;
+  const found = await mapLimit(FEATURED_PLUGINS, 3, async (item) => {
+    const spec = parsePluginSpec(item);
+    if (!spec) return null;
     try {
-      return await inspectPlugin(o, await getRepo(o, name));
+      return await inspectPlugin(spec.owner, await getRepo(spec.owner, spec.repo), spec.dir);
     } catch (e) {
-      failures.push(`${spec}：${e instanceof Error ? e.message : String(e)}`);
+      failures.push(`${item}：${e instanceof Error ? e.message : String(e)}`);
       return null;
     }
   });
