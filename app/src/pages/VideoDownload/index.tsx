@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ANONYMOUS_MAX_QN,
+  PLAY_MAX_QN,
   QUALITY_ORDER,
+  biliVideoUrl,
   describeBiliError,
-  formatDuration,
+  feedItemToInfo,
   isBiliQuality,
   parseBiliInput,
   qualityLabel,
+  type BiliFeedItem,
   type BiliLocalItem,
   type BiliPlayInfo,
+  type BiliQuality,
+  type BiliStreamInfo,
   type BiliTask,
   type BiliVideoInfo,
-  type BiliQuality,
 } from '../../lib/bilibili';
 import { isBiliAvailable, requireBili } from '../../lib/bili-client';
 import {
@@ -24,25 +28,25 @@ import {
 import { SESSDATA_KEY, clearSecret, getSecret, setSecret } from '../../lib/secret-store';
 import { formatSize } from '../../lib/penmods';
 import type { DeviceConnection } from '../../lib/device';
-import {
-  IconCheck,
-  IconFolder,
-  IconRefresh,
-  IconTrash,
-  IconUpload,
-  IconVideo,
-  IconX,
-} from '../../components/icons';
 import { baseName, joinPath, useBiliTasks } from './useTasks';
 import { BiliBrowser } from '../../components/BiliBrowser';
+import { DiscoverFeed } from './DiscoverFeed';
+import { PlayerView } from './PlayerView';
+import { DownloadPanel } from './DownloadPanel';
+import { BiliTvMark, IconCompass, IconDownload, IconFlame, IconGlobe, IconSearch } from './bili-ui';
+import { IconRefresh } from '../../components/icons';
 
 /**
- * 视频页：粘贴 B站 链接 → 解析 → 选画质 → 下载到电脑 →（可选）推送到词典笔。
+ * 视频页（Bili 放映厅）
  *
- * - 720P 匿名可下（B站 直接给合好的 mp4，不依赖 ffmpeg）
- * - 1080P 需要设置页填 SESSDATA；B站 只给 DASH 双轨，必须本地用 ffmpeg 合并，
- *   机器上没有 ffmpeg 时两条轨都留着并明确提示，不静默丢文件
- * - 下载在主进程跑，切页签/刷新都不会断（App.tsx 的 KeptTab 保活 + 主进程任务）
+ * 设计思路：把 B站 的能力拆成三个自然衔接的视图，共用顶部同一套「搜索 / 链接解析 / 登录态 / 任务」入口，
+ * 视觉上沿用全应用的浅色胶囊体系，以 B站 蓝（#00a1d6）与淡青蓝胶囊作点缀：
+ *   - 发现：热门推荐 + 搜索结果（原生卡片流），点开即在应用内播放
+ *   - 播放：原生 <video> 播放器（720P 内免登录），带分P、清晰度与相关推荐；1080P 可下载观看
+ *   - 下载：解析链接 → 选画质 → 队列 → 推送到词典笔 / 管理本机文件
+ *   - 网页版：保留内嵌 B站 页面，负责登录同步、弹幕评论与原生播放器的兜底
+ *
+ * 数据与下载都在主进程（`electron/bili.cjs`）完成：切换应用页签不会打断下载。
  */
 
 export interface VideoDownloadProps {
@@ -51,49 +55,69 @@ export interface VideoDownloadProps {
   onOpenSettings: () => void;
 }
 
-const PHASE_TEXT: Record<BiliTask['phase'], string> = {
-  queued: '排队中',
-  resolving: '解析中…',
-  downloading: '下载中',
-  merging: '合并音视频…',
-  pushing: '推送到笔',
-  done: '已保存',
-  failed: '失败',
-  cancelled: '已取消',
-};
+type View = 'discover' | 'downloads' | 'web';
 
-/** 文件大小：下载过程中用来显示「已下 / 总共」 */
-function sizeText(t: BiliTask): string {
-  if (!t.total) return t.received ? formatSize(t.received) : '';
-  return `${formatSize(t.received)} / ${formatSize(t.total)}`;
+const FALLBACK_HOTWORDS = ['音乐现场', '单机游戏', '知识科普', '美食制作', '纪录片', '动画番剧'];
+
+function busyOf(phase: BiliTask['phase']): boolean {
+  return phase === 'queued' || phase === 'resolving' || phase === 'downloading' || phase === 'merging' || phase === 'pushing';
 }
 
 export function VideoDownload({ device, connected, onOpenSettings }: VideoDownloadProps) {
   const available = isBiliAvailable();
 
-  const [input, setInput] = useState('');
-  const [parsing, setParsing] = useState(false);
-  const [parseError, setParseError] = useState('');
-  const [info, setInfo] = useState<BiliVideoInfo | null>(null);
-  const [page, setPage] = useState(1);
-  const [qn, setQn] = useState<BiliQuality>(64);
-  const [play, setPlay] = useState<BiliPlayInfo | null>(null);
-  const [playError, setPlayError] = useState('');
-  const [playLoading, setPlayLoading] = useState(false);
+  // ── 顶部入口 ──
+  const [view, setView] = useState<View>('discover');
+  const [heroInput, setHeroInput] = useState('');
+  const [heroError, setHeroError] = useState('');
+  const [openLoading, setOpenLoading] = useState(false);
+  const [hotwords, setHotwords] = useState<string[]>(FALLBACK_HOTWORDS);
+
+  // ── 发现流 ──
+  const [feedMode, setFeedMode] = useState<'hot' | 'search'>('hot');
+  const [keyword, setKeyword] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  // ── 原生播放器 ──
+  const [playerInfo, setPlayerInfo] = useState<BiliVideoInfo | null>(null);
+  const [playerMeta, setPlayerMeta] = useState<{ play: number; pubdate: number } | null>(null);
+  const [playerPage, setPlayerPage] = useState(1);
+  const [playerQn, setPlayerQn] = useState<BiliQuality>(64);
+  const [stream, setStream] = useState<BiliStreamInfo | null>(null);
+  const [streamLoading, setStreamLoading] = useState(false);
+  const [streamError, setStreamError] = useState('');
+  const [streamReloadKey, setStreamReloadKey] = useState(0);
+  const [related, setRelated] = useState<BiliFeedItem[]>([]);
+  const [relatedLoading, setRelatedLoading] = useState(false);
+  const playerSeqRef = useRef(0);
+
+  // ── 网页版 ──
+  const [webTarget, setWebTarget] = useState<{ url: string; nonce: number }>({ url: '', nonce: 0 });
+
+  // ── 设置与登录态 ──
   const [hasSessdata, setHasSessdata] = useState(false);
   const [ffmpeg, setFfmpeg] = useState<{ found: boolean; version?: string } | null>(null);
   const [settings, setSettings] = useState<BiliSettings>(loadBiliSettings);
   const [localFiles, setLocalFiles] = useState<BiliLocalItem[]>([]);
   const [notice, setNotice] = useState('');
-  /** 浏览 = 内嵌 B站（默认），下载 = 解析链接 + 队列 */
-  const [mode, setMode] = useState<'browse' | 'download'>('browse');
+
+  // ── 下载解析 ──
+  const [dlInput, setDlInput] = useState('');
+  const [parsing, setParsing] = useState(false);
+  const [parseError, setParseError] = useState('');
+  const [dlInfo, setDlInfo] = useState<BiliVideoInfo | null>(null);
+  const [dlPage, setDlPage] = useState(1);
+  const [dlQn, setDlQn] = useState<BiliQuality>(64);
+  const [dlPlay, setDlPlay] = useState<BiliPlayInfo | null>(null);
+  const [dlPlayError, setDlPlayError] = useState('');
+  const [dlPlayLoading, setDlPlayLoading] = useState(false);
 
   const { tasks, enqueue, cancel, remove, retry, markPushed, patch } = useBiliTasks({
     dir: settings.dir,
     parallel: settings.parallel,
   });
 
-  // ── 设置与登录态 ──
+  // ── 设置与登录态同步 ──
   useEffect(() => subscribeBiliSettings(setSettings), []);
 
   useEffect(() => {
@@ -113,52 +137,32 @@ export function VideoDownload({ device, connected, onOpenSettings }: VideoDownlo
     void requireBili().ffmpeg().then(setFfmpeg).catch(() => setFfmpeg({ found: false }));
   }, [available]);
 
-  // ── 解析 ──
-  const doParse = useCallback(async (raw?: string) => {
+  // 热搜词（拿不到就保留兜底词）
+  useEffect(() => {
     if (!available) return;
-    setParseError('');
-    const text = String(raw ?? input).trim();
-    const parsed = parseBiliInput(text);
-    if (parsed.kind === 'invalid') {
-      setParseError('没认出视频号，支持 BV号 / av号 / 视频链接');
-      return;
-    }
-    setParsing(true);
-    try {
-      const bili = requireBili();
-      const result = await bili.info({ input: text });
-      setInfo(result);
-      setPage(result.page || 1);
-      setPlay(null);
-      setPlayError('');
-    } catch (e) {
-      setInfo(null);
-      setParseError(describeBiliError(e));
-    } finally {
-      setParsing(false);
-    }
-  }, [available, input]);
+    let alive = true;
+    void requireBili().hotwords().then((r) => {
+      if (!alive) return;
+      const list = (r?.items || []).map((x) => x.keyword).filter(Boolean).slice(0, 8);
+      if (list.length) setHotwords(list);
+    }).catch(() => { /* 用兜底词 */ });
+    return () => { alive = false; };
+  }, [available]);
 
-  /** 浏览页里点「下载这个视频」：带着链接跳到下载页并立刻解析 */
-  const openInDownload = useCallback(
-    (url: string) => {
-      setInput(url);
-      setMode('download');
-      void doParse(url);
-    },
-    [doParse],
-  );
+  // 轻提示自动消失
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(''), 4500);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
-  /**
-   * 内嵌浏览器的登录态：有 SESSDATA 就写进本机密钥存储（之后按已登录对待，可下 1080P）。
-   * 退出登录只在「这份 Cookie 是本页面同步进来的」时才清——否则会把用户在设置页手填的那份也删掉。
-   */
+  // ── 内嵌浏览器的登录态同步 ──
+  // 有 SESSDATA 就写进本机密钥存储（1080P 下载与播放器复用）。
+  // 退出登录只在「这份 Cookie 是本页面同步进来的」时才清，避免误删用户在设置页手填的那份。
   const syncedLoginRef = useRef(false);
-  /** 上一次同步过的 SESSDATA，用来跳过重复写入 */
   const lastLoginRef = useRef('');
   const handleBiliLogin = useCallback((sessdata: string) => {
     if (sessdata) {
-      // 每次导航都会回调一次：内容没变就别反复写 IndexedDB
       if (syncedLoginRef.current && lastLoginRef.current === sessdata) {
         setHasSessdata(true);
         return;
@@ -170,7 +174,6 @@ export function VideoDownload({ device, connected, onOpenSettings }: VideoDownlo
       return;
     }
     if (!syncedLoginRef.current) {
-      // 没通过这边登录过：设置页可能手填了 SESSDATA，别动它
       void getSecret(SESSDATA_KEY).then((v) => setHasSessdata(!!v));
       return;
     }
@@ -180,55 +183,220 @@ export function VideoDownload({ device, connected, onOpenSettings }: VideoDownlo
     void clearSecret(SESSDATA_KEY);
   }, []);
 
-  const currentPage = useMemo(
-    () => info?.pages.find((p) => p.page === page) || info?.pages[0],
-    [info, page],
+  // ── 播放器：打开 / 关闭 / 切集 / 切清晰度 ──
+  const beginPlayer = useCallback((info: BiliVideoInfo, meta: { play: number; pubdate: number } | null) => {
+    const seq = ++playerSeqRef.current;
+    setView('discover');
+    setHeroError('');
+    setPlayerInfo(info);
+    setPlayerMeta(meta);
+    setPlayerPage((info as BiliVideoInfo & { page?: number }).page || 1);
+    setPlayerQn(64);
+    setStream(null);
+    setStreamError('');
+    setRelated([]);
+    setRelatedLoading(true);
+    void (async () => {
+      try {
+        const rel = await requireBili().related({ bvid: info.bvid });
+        if (playerSeqRef.current === seq) setRelated(rel.items || []);
+      } catch {
+        if (playerSeqRef.current === seq) setRelated([]);
+      } finally {
+        if (playerSeqRef.current === seq) setRelatedLoading(false);
+      }
+    })();
+  }, []);
+
+  const closePlayer = useCallback(() => {
+    playerSeqRef.current += 1;
+    setPlayerInfo(null);
+    setPlayerMeta(null);
+    setStream(null);
+    setStreamError('');
+    setStreamLoading(false);
+    setRelated([]);
+    setRelatedLoading(false);
+  }, []);
+
+  /** 从发现流点开一个视频：先用卡片信息秒开，再后台补全分P与准确标题 */
+  const openFeedItem = useCallback((item: BiliFeedItem) => {
+    beginPlayer(feedItemToInfo(item), { play: item.play, pubdate: item.pubdate });
+    const seq = playerSeqRef.current;
+    void (async () => {
+      try {
+        const info = await requireBili().info({ input: item.bvid });
+        if (playerSeqRef.current === seq) setPlayerInfo(info);
+      } catch {
+        // 详情补全失败时保留占位信息；没有 cid 的（搜索结果）没法取流，给出明确错误
+        if (playerSeqRef.current === seq && !item.cid) {
+          setStreamError('读取视频信息失败，请稍后重试，或用网页版播放');
+        }
+      }
+    })();
+  }, [beginPlayer]);
+
+  /** 顶部输入框：认出 BV号 / 链接就直接打开播放，否则当作搜索 */
+  const submitHero = useCallback(async () => {
+    const text = heroInput.trim();
+    if (!text) return;
+    const parsed = parseBiliInput(text);
+    if (parsed.kind === 'invalid') {
+      setHeroError('');
+      setKeyword(text);
+      setFeedMode('search');
+      closePlayer();
+      setView('discover');
+      return;
+    }
+    setHeroError('');
+    setOpenLoading(true);
+    try {
+      const info = await requireBili().info({ input: text });
+      beginPlayer(info, null);
+    } catch (e) {
+      setHeroError(describeBiliError(e));
+    } finally {
+      setOpenLoading(false);
+    }
+  }, [heroInput, beginPlayer, closePlayer]);
+
+  const pickHotword = useCallback((kw: string) => {
+    setHeroInput(kw);
+    setHeroError('');
+    setKeyword(kw);
+    setFeedMode('search');
+    setRefreshKey((k) => k + 1);
+    closePlayer();
+    setView('discover');
+  }, [closePlayer]);
+
+  const showHotFeed = useCallback(() => {
+    setHeroInput('');
+    setHeroError('');
+    setKeyword('');
+    setFeedMode('hot');
+    setRefreshKey((k) => k + 1);
+    closePlayer();
+    setView('discover');
+  }, [closePlayer]);
+
+  const playerCid = useMemo(() => {
+    if (!playerInfo) return 0;
+    const pg = playerInfo.pages.find((p) => p.page === playerPage) || playerInfo.pages[0];
+    return pg?.cid || 0;
+  }, [playerInfo, playerPage]);
+
+  // 取流：bvid / cid / 清晰度变化或手动重试时重新向主进程要播放地址
+  useEffect(() => {
+    if (!available || !playerInfo || !playerCid) return;
+    let alive = true;
+    setStreamLoading(true);
+    setStreamError('');
+    setStream(null);
+    void (async () => {
+      try {
+        const sessdata = (await getSecret(SESSDATA_KEY)) || undefined;
+        const st = await requireBili().stream({ bvid: playerInfo.bvid, cid: playerCid, qn: playerQn, sessdata });
+        if (!alive) return;
+        setStream(st);
+        if (st.playable) {
+          const allowed = (st.accept?.length ? st.accept : [64])
+            .filter(isBiliQuality)
+            .filter((q) => q <= PLAY_MAX_QN);
+          if (allowed.length && !allowed.includes(playerQn)) setPlayerQn(allowed[0]);
+        }
+      } catch (e) {
+        if (alive) setStreamError(describeBiliError(e));
+      } finally {
+        if (alive) setStreamLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [available, playerInfo, playerCid, playerQn, streamReloadKey]);
+
+  const retryStream = useCallback(() => setStreamReloadKey((k) => k + 1), []);
+
+  const openWeb = useCallback((url?: string) => {
+    setWebTarget((prev) => ({ url: url || 'https://www.bilibili.com/', nonce: prev.nonce + 1 }));
+    setView('web');
+  }, []);
+
+  // ── 下载：解析 ──
+  const doParse = useCallback(async (raw?: string) => {
+    if (!available) return;
+    setParseError('');
+    const text = String(raw ?? dlInput).trim();
+    const parsed = parseBiliInput(text);
+    if (parsed.kind === 'invalid') {
+      setParseError('没认出视频号，支持 BV号 / av号 / 视频链接 / b23.tv 短链');
+      return;
+    }
+    setParsing(true);
+    try {
+      const result = await requireBili().info({ input: text });
+      setDlInfo(result);
+      setDlPage(result.page || 1);
+      setDlPlay(null);
+      setDlPlayError('');
+    } catch (e) {
+      setDlInfo(null);
+      setParseError(describeBiliError(e));
+    } finally {
+      setParsing(false);
+    }
+  }, [available, dlInput]);
+
+  /** 跳转到下载页并立刻解析：网页版点「下载这个视频」、播放器点「下载」都走这里 */
+  const openInDownload = useCallback((url: string) => {
+    setDlInput(url);
+    closePlayer();
+    setView('downloads');
+    void doParse(url);
+  }, [doParse, closePlayer]);
+
+  const currentDlPage = useMemo(
+    () => dlInfo?.pages.find((p) => p.page === dlPage) || dlInfo?.pages[0],
+    [dlInfo, dlPage],
   );
 
   // 换分P / 换画质 → 重新问一次体积（下载前就能看到多大）
   useEffect(() => {
-    if (!available || !info || !currentPage) return;
+    if (!available || !dlInfo || !currentDlPage) return;
     let alive = true;
-    setPlayLoading(true);
-    setPlayError('');
+    setDlPlayLoading(true);
+    setDlPlayError('');
     void (async () => {
       try {
         const sessdata = (await getSecret(SESSDATA_KEY)) || undefined;
-        const r = await requireBili().playurl({
-          bvid: info.bvid,
-          cid: currentPage.cid,
-          qn,
-          sessdata,
-        });
-        if (alive) setPlay(r);
+        const r = await requireBili().playurl({ bvid: dlInfo.bvid, cid: currentDlPage.cid, qn: dlQn, sessdata });
+        if (alive) setDlPlay(r);
       } catch (e) {
         if (alive) {
-          setPlay(null);
-          setPlayError(describeBiliError(e));
+          setDlPlay(null);
+          setDlPlayError(describeBiliError(e));
         }
       } finally {
-        if (alive) setPlayLoading(false);
+        if (alive) setDlPlayLoading(false);
       }
     })();
-    return () => {
-      alive = false;
-    };
-  }, [available, info, currentPage, qn]);
+    return () => { alive = false; };
+  }, [available, dlInfo, currentDlPage, dlQn]);
 
-  // 画质可选值：从 accept 里挑认识的，倒序；没登录时 1080P 置灰
   const qualityOptions = useMemo(() => {
-    const accept = play?.accept?.length ? play.accept : [64];
+    const accept = dlPlay?.accept?.length ? dlPlay.accept : [64];
     const list = accept.filter(isBiliQuality);
-    const uniq = [...new Set(list)].sort((a, b) => QUALITY_ORDER.indexOf(a) - QUALITY_ORDER.indexOf(b));
+    const uniq = [...new Set(list)].sort((a, b) => QUALITY_ORDER.indexOf(b) - QUALITY_ORDER.indexOf(a));
     return uniq.length ? uniq : ([64] as BiliQuality[]);
-  }, [play]);
+  }, [dlPlay]);
 
   const startDownload = () => {
-    if (!info || !currentPage) return;
-    enqueue(info, currentPage.page, qn);
+    if (!dlInfo || !currentDlPage) return;
+    enqueue(dlInfo, currentDlPage.page, dlQn);
+    setNotice(`已加入下载队列：${dlInfo.title}（${qualityLabel(dlQn)}）`);
   };
 
-  // ── 推送 ──
+  // ── 推送到词典笔 ──
   const fileSize = useCallback(async (p: string): Promise<number> => {
     const sep = p.includes('\\') ? '\\' : '/';
     const dir = p.split(sep).slice(0, -1).join(sep);
@@ -251,41 +419,38 @@ export function VideoDownload({ device, connected, onOpenSettings }: VideoDownlo
     }
   }, [device]);
 
-  const pushTask = useCallback(
-    async (task: BiliTask) => {
-      if (!device || !connected) {
-        setNotice('设备未连接，先连上词典笔再推送');
-        return;
+  const pushTask = useCallback(async (task: BiliTask) => {
+    if (!device || !connected) {
+      setNotice('设备未连接，先连上词典笔再推送');
+      return;
+    }
+    if (!task.localPath) return;
+    patch(task.taskId, { phase: 'pushing', pct: 0, error: undefined });
+    try {
+      const size = (await fileSize(task.localPath)) || task.total;
+      if (!size) throw new Error('读不到文件大小，重新下载一次吧');
+      const free = await penFree(settings.deviceDir);
+      if (free !== null && size > free) {
+        throw new Error(`笔上空间不够：需要 ${formatSize(size)}，只剩 ${formatSize(free)}`);
       }
-      if (!task.localPath) return;
-      patch(task.taskId, { phase: 'pushing', pct: 0, error: undefined });
-      try {
-        const size = (await fileSize(task.localPath)) || task.total;
-        if (!size) throw new Error('读不到文件大小，重新下载一次吧');
-        const free = await penFree(settings.deviceDir);
-        if (free !== null && size > free) {
-          throw new Error(`笔上空间不够：需要 ${formatSize(size)}，只剩 ${formatSize(free)}`);
-        }
-        if (device.mkdirp) await device.mkdirp(settings.deviceDir);
-        else await device.shellCommand(`mkdir -p "${settings.deviceDir}"`);
-        if (!device.pushFileFrom) throw new Error('当前连接方式不支持分块推送，请更新安装器');
+      if (device.mkdirp) await device.mkdirp(settings.deviceDir);
+      else await device.shellCommand(`mkdir -p "${settings.deviceDir}"`);
+      if (!device.pushFileFrom) throw new Error('当前连接方式不支持分块推送，请更新安装器');
 
-        const bili = requireBili();
-        await device.pushFileFrom(
-          joinPath(settings.deviceDir, baseName(task.localPath)),
-          { size, read: (offset, length) => bili.read({ path: task.localPath!, offset, length }) },
-          (pct) => patch(task.taskId, { pct }),
-        );
-        patch(task.taskId, { phase: 'done', pct: 100 });
-        markPushed(task.taskId, true);
-        setNotice(`已推到笔：${settings.deviceDir}/${baseName(task.localPath)}`);
-      } catch (e) {
-        patch(task.taskId, { phase: 'done', error: describeBiliError(e) });
-        setNotice('');
-      }
-    },
-    [device, connected, fileSize, penFree, settings.deviceDir, patch, markPushed],
-  );
+      const bili = requireBili();
+      await device.pushFileFrom(
+        joinPath(settings.deviceDir, baseName(task.localPath)),
+        { size, read: (offset, length) => bili.read({ path: task.localPath!, offset, length }) },
+        (pct) => patch(task.taskId, { pct }),
+      );
+      patch(task.taskId, { phase: 'done', pct: 100 });
+      markPushed(task.taskId, true);
+      setNotice(`已推到笔：${settings.deviceDir}/${baseName(task.localPath)}`);
+    } catch (e) {
+      patch(task.taskId, { phase: 'done', error: describeBiliError(e) });
+      setNotice('');
+    }
+  }, [device, connected, fileSize, penFree, settings.deviceDir, patch, markPushed]);
 
   // 自动推送（设置里开了才走）：只推合并好的成品，未合并的两条轨不自动推
   useEffect(() => {
@@ -305,9 +470,11 @@ export function VideoDownload({ device, connected, onOpenSettings }: VideoDownlo
     }
   }, [available, settings.dir]);
 
+  const doneCount = tasks.filter((t) => t.phase === 'done').length;
   useEffect(() => {
     void refreshLocal();
-  }, [refreshLocal, tasks.filter((t) => t.phase === 'done').length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshLocal, doneCount]);
 
   const changeDir = async () => {
     try {
@@ -332,346 +499,267 @@ export function VideoDownload({ device, connected, onOpenSettings }: VideoDownlo
     }
   };
 
-  const totalSize = localFiles.reduce((s, f) => s + f.size, 0);
-  const needLogin = qn > ANONYMOUS_MAX_QN && !hasSessdata;
-  const downgraded = play && play.quality && play.quality < qn;
+  // ── 派生状态 ──
+  const totalLocalSize = localFiles.reduce((s, f) => s + f.size, 0);
+  const busyCount = tasks.filter((t) => busyOf(t.phase)).length;
+  const needLogin = dlQn > ANONYMOUS_MAX_QN && !hasSessdata;
+  const downgraded = !!dlPlay && !!dlPlay.quality && dlPlay.quality < dlQn;
+  /** 播放中：收起热搜词并压缩头部留白，把纵向空间让给播放器 */
+  const inPlayer = view === 'discover' && !!playerInfo;
 
+  // 非桌面端（纯网页）：给出明确说明
   if (!available) {
     return (
-      <section className="card">
-        <div className="flex items-center gap-2 mb-2">
-          <IconVideo className="w-4 h-4 text-[#64748b]" />
-          <h2 className="text-sm font-semibold text-[#0f172a]">视频下载</h2>
+      <section className="card overflow-hidden">
+        <div className="relative flex flex-col items-center px-4 py-8 text-center">
+          <BiliTvMark className="h-14 w-14" />
+          <h2 className="mt-4 text-[16px] font-semibold text-[#38414f]">Bili 放映厅需要在桌面端使用</h2>
+          <p className="mt-2 max-w-md text-xs leading-relaxed text-[#8a92a0]">
+            在线播放、下载到硬盘、推送到词典笔都依赖桌面端能力（本地媒体代理、文件系统与固定 Referer）。
+            当前是网页版，请下载桌面端安装器后再体验。
+          </p>
         </div>
-        <p className="text-xs text-[#64748b]">
-          这个功能要写到电脑硬盘、还要给 CDN 带固定 Referer，只能在本程序的桌面版里用。
-          当前是网页版，请下载桌面端安装器。
-        </p>
       </section>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-[#0f172a] flex items-center gap-1.5">
-            <IconVideo className="w-4 h-4" /> 视频
-          </h2>
-          <p className="text-[11px] text-[#94a3b8] mt-0.5">
-            浏览页就是个 B站 客户端：刷推荐、搜索、登录都在里面；看到想留的片子点「下载这个视频」。
-          </p>
-        </div>
-        <div className="flex items-center gap-1 bg-[#f1f5f9] rounded-lg p-0.5 flex-shrink-0">
-          {([
-            { id: 'browse', label: '浏览' },
-            { id: 'download', label: '下载' },
-          ] as const).map((m) => (
-            <button
-              key={m.id}
-              onClick={() => setMode(m.id)}
-              className={`text-[11px] px-3 py-1 rounded-md transition-colors ${
-                mode === m.id
-                  ? 'bg-white text-[#0f172a] font-medium shadow-sm'
-                  : 'text-[#64748b] hover:text-[#0f172a]'
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* 两个面板都常驻：切回来时 B站 页面还停在原处，不用重新加载 */}
-      <div className={mode === 'browse' ? '' : 'hidden'}>
-        <BiliBrowser onDownload={openInDownload} onLogin={handleBiliLogin} />
-      </div>
-
-      <div className={mode === 'download' ? 'space-y-4' : 'hidden'}>
-
-      {/* 输入 */}
-      <section className="card space-y-3">
-        <div className="flex gap-2">
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') void doParse(); }}
-            placeholder="BV号 / av号 / 视频链接 / b23.tv 短链"
-            spellCheck={false}
-            className="flex-1 px-3 py-2 text-xs border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] font-mono"
-          />
-          <button
-            onClick={() => void doParse()}
-            disabled={parsing || !input.trim()}
-            className="text-[11px] px-4 py-2 bg-[#0f172a] text-white rounded-lg hover:bg-[#1e293b] disabled:opacity-40 flex items-center gap-1 flex-shrink-0"
-          >
-            {parsing ? <IconRefresh className="w-3.5 h-3.5 animate-spin" /> : null}
-            {parsing ? '解析中…' : '解析'}
-          </button>
-        </div>
-        {parseError && (
-          <p className="text-[11px] text-[#dc2626] bg-[#fef2f2] border border-[#fecaca] rounded-lg px-2.5 py-1.5">
-            {parseError}
-          </p>
-        )}
-      </section>
-
-      {/* 解析结果 */}
-      {info && (
-        <section className="card space-y-4">
-          <div className="flex gap-3">
-            {info.pic ? (
-              <img
-                src={info.pic}
-                alt=""
-                referrerPolicy="no-referrer"
-                className="w-20 h-[45px] rounded object-cover bg-[#f1f5f9] flex-shrink-0"
-                onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }}
-              />
-            ) : (
-              <div className="w-20 h-[45px] rounded bg-[#f1f5f9] flex-shrink-0" />
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-[#0f172a] leading-snug line-clamp-2">{info.title}</p>
-              <p className="text-[11px] text-[#94a3b8] mt-1">
-                {info.ownerName || '未知UP主'} · {formatDuration(info.duration)} · {info.bvid}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-end gap-3">
-            {info.pages.length > 1 && (
-              <div>
-                <label className="text-[10px] text-[#94a3b8] block mb-1">分P</label>
-                <select
-                  value={page}
-                  onChange={(e) => setPage(Number(e.target.value))}
-                  className="px-2.5 py-1.5 text-xs border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] bg-white max-w-[16rem]"
-                >
-                  {info.pages.map((p) => (
-                    <option key={p.page} value={p.page}>
-                      P{p.page} {p.part}（{formatDuration(p.duration)}）
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            <div>
-              <label className="text-[10px] text-[#94a3b8] block mb-1">画质</label>
-              <select
-                value={qn}
-                onChange={(e) => setQn(Number(e.target.value) as BiliQuality)}
-                className="px-2.5 py-1.5 text-xs border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] bg-white"
-              >
-                {qualityOptions.map((q) => {
-                  const locked = q > ANONYMOUS_MAX_QN && !hasSessdata;
-                  return (
-                    <option key={q} value={q} disabled={locked}>
-                      {qualityLabel(q)}
-                      {locked ? '（需要登录）' : ''}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-
-            <div className="flex-1 min-w-[8rem]">
-              <p className="text-[11px] text-[#64748b]">
-                {playLoading
-                  ? '正在取体积…'
-                  : play
-                    ? `约 ${formatSize(play.size)}${play.mode === 'dash' ? '（音视频分离，需 ffmpeg 合并）' : '（单个 mp4，含声音）'}`
-                    : '—'}
-              </p>
-            </div>
-
-            <button
-              onClick={startDownload}
-              className="text-[11px] px-4 py-2 bg-[#2563eb] text-white rounded-lg hover:bg-[#1d4ed8] flex items-center gap-1"
-            >
-              <IconUpload className="w-3.5 h-3.5" /> 下载 {qualityLabel(qn)}
-            </button>
-          </div>
-
-          {needLogin && (
-            <p className="text-[11px] text-[#d97706] bg-[#fffbeb] border border-[#fde68a] rounded-lg px-2.5 py-1.5">
-              1080P 需要登录：{hasSessdata ? '已保存 SESSDATA 但还没被识别' : '去设置填 SESSDATA'}
-              <button onClick={onOpenSettings} className="ml-1 underline hover:text-[#b45309]">打开设置</button>
-            </p>
-          )}
-          {!needLogin && !hasSessdata && qn <= ANONYMOUS_MAX_QN && (
-            <p className="text-[10px] text-[#94a3b8]">
-              匿名下载最高 720P。要 1080P 请在
-              <button onClick={onOpenSettings} className="mx-0.5 text-[#2563eb] hover:underline">设置里填 SESSDATA</button>
-              。
-            </p>
-          )}
-          {downgraded && (
-            <p className="text-[11px] text-[#d97706]">
-              当前账号只能拿到 {qualityLabel(play!.quality)}，选 {qualityLabel(qn)} 也需要登录。
-            </p>
-          )}
-          {playError && <p className="text-[11px] text-[#dc2626]">{playError}</p>}
-          {ffmpeg?.found === false && (
-            <p className="text-[10px] text-[#94a3b8]">
-              本机没检测到 ffmpeg：1080P 会下载视频和音频两个文件但不合并（设置页可重新检测）。
-            </p>
-          )}
-        </section>
-      )}
-
-      {/* 队列 */}
-      {tasks.length > 0 && (
-        <section className="card !p-0 overflow-hidden">
-          <div className="flex items-center gap-2 px-5 py-3 border-b border-[#e2e8f0]">
-            <span className="text-xs font-medium text-[#0f172a]">下载队列</span>
-            <span className="text-[10px] text-[#94a3b8]">{tasks.length} 个任务</span>
-            <span className="ml-auto text-[10px] text-[#94a3b8]">同时下载 {settings.parallel} 个</span>
-          </div>
-          <div className="divide-y divide-[#e2e8f0]">
-            {tasks.map((t) => {
-              const busy = t.phase === 'resolving' || t.phase === 'downloading' || t.phase === 'merging' || t.phase === 'pushing';
-              const mergedHint = t.phase === 'done' && t.merged === false;
-              return (
-                <div key={t.taskId} className="px-5 py-3 space-y-2" data-bili-task={t.phase}>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-medium text-[#0f172a] truncate flex-1">
-                      {t.title}
-                      <span className="text-[#94a3b8] font-normal"> · P{t.page} · {qualityLabel(t.qn)}</span>
-                    </span>
-                    {t.pushed && (
-                      <span className="text-[10px] text-[#059669] flex items-center gap-0.5">
-                        <IconCheck className="w-3 h-3" /> 已推到笔
-                      </span>
-                    )}
-                    <span className="text-[10px] text-[#64748b] flex-shrink-0">
-                      {PHASE_TEXT[t.phase]}
-                      {t.phase === 'downloading' || t.phase === 'pushing' ? ` ${t.pct}%` : ''}
-                    </span>
-                  </div>
-
-                  {busy && (
-                    <div className="progress-track">
-                      <div className="progress-bar" style={{ width: `${Math.max(2, t.pct)}%` }} />
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="text-[10px] text-[#94a3b8]">{sizeText(t)}</span>
-                    {mergedHint && (
-                      <span className="text-[10px] text-[#d97706]">已下载视频轨与音频轨，未合并（没有 ffmpeg）</span>
-                    )}
-                    {t.error && <span className="text-[10px] text-[#dc2626]">{t.error}</span>}
-
-                    <div className="ml-auto flex items-center gap-2">
-                      {busy && t.phase !== 'pushing' && (
-                        <button onClick={() => void cancel(t.taskId)}
-                          className="text-[10px] px-2 py-1 border border-[#e2e8f0] rounded-md text-[#64748b] hover:bg-[#f8fafc]">
-                          取消
-                        </button>
-                      )}
-                      {(t.phase === 'failed' || t.phase === 'cancelled') && (
-                        <>
-                          <button onClick={() => retry(t.taskId)}
-                            className="text-[10px] px-2 py-1 border border-[#e2e8f0] rounded-md text-[#334155] hover:bg-[#f8fafc]">
-                            重试
-                          </button>
-                          <button onClick={() => void remove(t.taskId)}
-                            className="text-[10px] px-2 py-1 border border-[#e2e8f0] rounded-md text-[#64748b] hover:bg-[#f8fafc]">
-                            移除
-                          </button>
-                        </>
-                      )}
-                      {t.phase === 'done' && t.localPath && (
-                        <>
-                          <button
-                            onClick={() => void pushTask(t)}
-                            disabled={!connected || t.merged === false}
-                            title={!connected ? '未连接设备' : t.merged === false ? '未合并，先装 ffmpeg' : '推送到词典笔'}
-                            className="text-[10px] px-2 py-1 bg-[#0f172a] text-white rounded-md hover:bg-[#1e293b] disabled:opacity-40"
-                          >
-                            {connected ? (t.pushed ? '再推一次' : '推送') : '未连接设备'}
-                          </button>
-                          <button onClick={() => void revealFile(t.localPath!)}
-                            className="text-[10px] px-2 py-1 border border-[#e2e8f0] rounded-md text-[#64748b] hover:bg-[#f8fafc]">
-                            打开位置
-                          </button>
-                          <button onClick={() => void deleteFile(t.localPath!)}
-                            className="text-[10px] px-2 py-1 border border-[#fecaca] rounded-md text-[#dc2626] hover:bg-[#fef2f2]">
-                            删除
-                          </button>
-                        </>
-                      )}
-                      {t.phase === 'queued' && (
-                        <button onClick={() => void remove(t.taskId)}
-                          className="text-[10px] px-2 py-1 border border-[#e2e8f0] rounded-md text-[#64748b] hover:bg-[#f8fafc]">
-                          移除
-                        </button>
-                      )}
-                    </div>
-                  </div>
+    <div className="space-y-5">
+      {/* ═══════════ 顶部一体化入口：品牌 + 搜索/链接解析 + 登录态 + 任务 ═══════════ */}
+      <section className="card overflow-hidden !p-0 rise-in">
+        <div className={`relative overflow-hidden px-5 transition-[padding] duration-300 md:px-6 ${inPlayer ? 'py-4 md:py-4' : 'py-5 md:py-6'}`}>
+          <div className="relative flex flex-wrap items-center gap-x-4 gap-y-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <BiliTvMark className="h-11 w-11" />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-[17px] font-semibold tracking-tight text-[#38414f]">Bili 放映厅</h1>
+                  <span className="badge badge-pink">bilibili</span>
                 </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {notice && (
-        <div className="text-[11px] text-[#334155] bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-3 py-2 flex items-center gap-2">
-          <span className="flex-1">{notice}</span>
-          <button onClick={() => setNotice('')} className="text-[#94a3b8] hover:text-[#64748b]">
-            <IconX className="w-3 h-3" />
-          </button>
-        </div>
-      )}
-
-      {/* 本机文件 */}
-      <section className="card !p-0 overflow-hidden">
-        <div className="flex items-center gap-2 px-5 py-3 border-b border-[#e2e8f0]">
-          <IconFolder className="w-3.5 h-3.5 text-[#64748b]" />
-          <span className="text-xs font-medium text-[#0f172a]">已下载</span>
-          <span className="text-[10px] text-[#94a3b8]">{localFiles.length} 个 · {formatSize(totalSize)}</span>
-          <button onClick={() => void refreshLocal()}
-            className="ml-auto text-[10px] text-[#2563eb] hover:underline flex items-center gap-1">
-            <IconRefresh className="w-3 h-3" /> 刷新
-          </button>
-        </div>
-        {localFiles.length === 0 ? (
-          <p className="px-5 py-6 text-[11px] text-[#94a3b8]">这个目录里还没有视频。</p>
-        ) : (
-          <div className="divide-y divide-[#e2e8f0] max-h-64 overflow-auto">
-            {localFiles.map((f) => (
-              <div key={f.path} className="flex items-center gap-2 px-5 py-2">
-                <span className="text-[11px] text-[#0f172a] truncate flex-1">{f.name}</span>
-                <span className="text-[10px] text-[#94a3b8] flex-shrink-0">{formatSize(f.size)}</span>
-                <button onClick={() => void revealFile(f.path)}
-                  className="text-[10px] px-2 py-0.5 border border-[#e2e8f0] rounded-md text-[#64748b] hover:bg-[#f8fafc]">
-                  位置
-                </button>
-                <button onClick={() => void deleteFile(f.path)}
-                  className="text-[10px] px-1.5 py-0.5 border border-[#fecaca] rounded-md text-[#dc2626] hover:bg-[#fef2f2]">
-                  <IconTrash className="w-3 h-3" />
-                </button>
+                <p className="mt-0.5 truncate text-[11px] text-[#8a92a0]">发现好视频，在线播放，或下载装进词典笔</p>
               </div>
-            ))}
+            </div>
+
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {hasSessdata ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#b3ecd9] bg-[#e6fbf3] px-3 py-1.5 text-[11px] font-medium text-[#0d8a68]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#0e9f7a]" />
+                  已登录 · 1080P 可用
+                </span>
+              ) : (
+                <button type="button" onClick={() => openWeb()} className="chip chip-pink">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#00a1d6]" />
+                  未登录 · 去网页版登录
+                </button>
+              )}
+              {tasks.length > 0 && (
+                <button type="button" onClick={() => setView('downloads')} className="btn btn-ghost btn-xs">
+                  <IconDownload className="h-3.5 w-3.5" />
+                  {busyCount > 0 ? `${busyCount} 个任务进行中` : `已下载 ${tasks.length} 个`}
+                </button>
+              )}
+            </div>
           </div>
-        )}
+
+          {/* 搜索 / 链接解析二合一 */}
+          <div className="relative mt-4 flex flex-col gap-2 sm:flex-row">
+            <div className="relative flex-1">
+              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#9aa2b0]">
+                <IconSearch className="h-[18px] w-[18px]" />
+              </span>
+              <input
+                value={heroInput}
+                onChange={(e) => { setHeroInput(e.target.value); if (heroError) setHeroError(''); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') void submitHero(); }}
+                placeholder="搜索视频或 UP 主，也可以直接粘贴 BV号 / 视频链接"
+                spellCheck={false}
+                className="h-12 w-full rounded-2xl pl-11 pr-4 text-[13px] shadow-[0_10px_30px_-18px_rgba(74,88,124,0.16)]"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => void submitHero()}
+              disabled={!heroInput.trim() || openLoading}
+              className="btn btn-primary h-12 flex-shrink-0 rounded-2xl px-6 text-[13px]"
+            >
+              {openLoading
+                ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                : <IconSearch className="h-4 w-4" />}
+              {openLoading ? '打开中…' : '搜索 / 播放'}
+            </button>
+          </div>
+
+          {heroError && (
+            <p className="relative mt-2.5 flex items-start gap-2 rounded-xl border border-[#f6d5d5] bg-[#fdeeee] px-3 py-2 text-[11px] leading-relaxed text-[#cf4a4a]">
+              <span className="mt-px">⚠</span>
+              <span className="flex-1">{heroError}</span>
+              <button type="button" onClick={() => setHeroError('')} className="flex-shrink-0 text-[#c9a0a0] hover:text-[#cf4a4a]">✕</button>
+            </p>
+          )}
+
+          {/* 热搜词（播放中收起，把注意力留给画面） */}
+          {!inPlayer && (
+            <div className="relative mt-3.5 flex items-center gap-2 overflow-x-auto pb-0.5 scrollbar-none">
+              <span className="flex flex-shrink-0 items-center gap-1 text-[11px] font-medium text-[#008fc0]">
+                <IconFlame className="h-3.5 w-3.5" />
+                大家在搜
+              </span>
+              {hotwords.map((kw) => (
+                <button key={kw} type="button" onClick={() => pickHotword(kw)} className="chip chip-pink flex-shrink-0">
+                  {kw}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
 
-      {/* 底部：保存目录 */}
-      <div className="flex flex-wrap items-center gap-2 text-[10px] text-[#94a3b8] px-1">
-        <span>保存到</span>
-        <code className="bg-[#f1f5f9] text-[#334155] px-1.5 py-0.5 rounded max-w-[22rem] truncate">
-          {settings.dir || '（还没设）'}
-        </code>
-        <button onClick={() => void changeDir()} className="text-[#2563eb] hover:underline">更改</button>
-        <span className="text-[#cbd5e1]">·</span>
-        <span>笔上目录</span>
-        <code className="bg-[#f1f5f9] text-[#334155] px-1.5 py-0.5 rounded">{settings.deviceDir}</code>
+      {/* ═══════════ 视图切换 ═══════════ */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-0.5">
+        <div className="segmented">
+          <button
+            type="button"
+            className={view === 'discover' ? 'active' : ''}
+            onClick={() => { if (playerInfo) closePlayer(); setView('discover'); }}
+          >
+            <IconCompass className="h-3.5 w-3.5" />
+            发现
+          </button>
+          <button
+            type="button"
+            className={view === 'downloads' ? 'active' : ''}
+            onClick={() => { setView('downloads'); }}
+          >
+            <IconDownload className="h-3.5 w-3.5" />
+            下载
+            {tasks.length > 0 && (
+              <span className="ml-0.5 rounded-full bg-[#ccecf7] px-1.5 text-[10px] font-semibold leading-4 text-[#008fc0]">{tasks.length}</span>
+            )}
+          </button>
+          <button
+            type="button"
+            className={view === 'web' ? 'active' : ''}
+            onClick={() => setView('web')}
+          >
+            <IconGlobe className="h-3.5 w-3.5" />
+            网页版
+          </button>
+        </div>
+        <span className="hidden text-[11px] text-[#9aa2b0] md:inline">
+          {view === 'web'
+            ? '完整的 B站 网页：登录、弹幕、评论与动态都在这里'
+            : view === 'downloads'
+              ? '解析链接 → 选择画质 → 下载 → 推送到词典笔'
+              : playerInfo
+                ? '正在应用内播放 · 可切换分P与清晰度'
+                : feedMode === 'search'
+                  ? '搜索结果的视频同样支持在线播放与下载'
+                  : '点击任意视频卡片即可在这里直接播放'}
+        </span>
+        {view === 'discover' && feedMode === 'search' && !playerInfo && (
+          <button type="button" onClick={showHotFeed} className="btn btn-ghost btn-xs ml-auto">
+            <IconRefresh className="h-3 w-3" />
+            回到热门
+          </button>
+        )}
       </div>
-      </div>
+
+      {/* ═══════════ 内容区 ═══════════ */}
+      {view === 'discover' && (
+        playerInfo ? (
+          <PlayerView
+            info={playerInfo}
+            meta={playerMeta}
+            page={playerPage}
+            onPageChange={setPlayerPage}
+            stream={stream}
+            loading={streamLoading || (!playerCid && !streamError)}
+            error={streamError}
+            qn={playerQn}
+            onQnChange={setPlayerQn}
+            onRetry={retryStream}
+            onPlaybackError={(msg) => { setStream(null); setStreamError(msg); }}
+            onBack={closePlayer}
+            onDownload={() => openInDownload(biliVideoUrl(playerInfo.bvid, playerPage))}
+            onOpenWeb={() => openWeb(biliVideoUrl(playerInfo.bvid, playerPage))}
+            onOpenExternal={() => window.penmodsDesktop?.openExternal(biliVideoUrl(playerInfo.bvid, playerPage))}
+            related={related}
+            relatedLoading={relatedLoading}
+            onOpenRelated={openFeedItem}
+          />
+        ) : (
+          <DiscoverFeed
+            mode={feedMode}
+            keyword={keyword}
+            refreshKey={refreshKey}
+            onOpen={openFeedItem}
+            onOpenWeb={() => openWeb()}
+          />
+        )
+      )}
+
+      {view === 'downloads' && (
+        <DownloadPanel
+          input={dlInput}
+          onInputChange={setDlInput}
+          parsing={parsing}
+          parseError={parseError}
+          onParse={() => void doParse()}
+          info={dlInfo}
+          page={dlPage}
+          onPageChange={setDlPage}
+          qn={dlQn}
+          onQnChange={setDlQn}
+          play={dlPlay}
+          playLoading={dlPlayLoading}
+          playError={dlPlayError}
+          qualityOptions={qualityOptions}
+          hasSessdata={hasSessdata}
+          needLogin={needLogin}
+          downgraded={downgraded}
+          ffmpegFound={ffmpeg ? ffmpeg.found : null}
+          onStartDownload={startDownload}
+          onOpenSettings={onOpenSettings}
+          onPlayNow={() => { if (dlInfo) beginPlayer(dlInfo, null); }}
+          tasks={tasks}
+          parallel={settings.parallel}
+          connected={connected}
+          onCancel={(id) => void cancel(id)}
+          onRetryTask={retry}
+          onRemoveTask={(id) => void remove(id)}
+          onPushTask={(t) => void pushTask(t)}
+          onReveal={(p) => void revealFile(p)}
+          onDeleteTaskFile={(p) => void deleteFile(p)}
+          localFiles={localFiles}
+          localTotal={totalLocalSize}
+          onRefreshLocal={() => void refreshLocal()}
+          onDeleteLocal={(p) => void deleteFile(p)}
+          saveDir={settings.dir}
+          onChangeDir={() => void changeDir()}
+          deviceDir={settings.deviceDir}
+        />
+      )}
+
+      {/* 网页版常驻（切走只隐藏），登录态与浏览位置都保留 */}
+      <BiliBrowser
+        active={view === 'web'}
+        target={webTarget}
+        onDownload={openInDownload}
+        onLogin={handleBiliLogin}
+      />
+
+      {/* 轻提示 */}
+      {notice && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
+          <div className="glass-strong pointer-events-auto flex max-w-[92vw] items-center gap-2 rounded-full px-4 py-2 text-xs text-[#38414f]">
+            <span className="grid h-5 w-5 flex-shrink-0 place-items-center rounded-full bg-[#e6fbf3] text-[#0e9f7a]">
+              <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+            </span>
+            <span className="truncate">{notice}</span>
+            <button type="button" onClick={() => setNotice('')} className="ml-1 flex-shrink-0 text-[#9aa2b0] hover:text-[#38414f]">✕</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

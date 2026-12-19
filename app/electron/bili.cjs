@@ -18,6 +18,8 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const https = require('https');
+const http = require('http');
+const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 
 const BILI_API = 'https://api.bilibili.com';
@@ -675,6 +677,319 @@ function runFfmpeg(bin, args, timeout = 10 * 60 * 1000) {
   });
 }
 
+// ═════════════════════════ 发现 / 搜索 / 相关推荐 / 播放流 ═════════════════════════
+
+/** 原生播放（<video>）最高支持到 720P：1080P 是 DASH 双轨，需要下载后合并 */
+const ANONYMOUS_PLAY_MAX_QN = 64;
+
+/** WBI 签名用的乱序表（B站 前端公开常量） */
+const WBI_MIXIN_TAB = [
+  46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35, 27, 43, 5, 49, 33, 9, 42, 19, 29, 28,
+  14, 39, 12, 38, 41, 13, 37, 48, 7, 16, 24, 55, 40, 61, 26, 17, 0, 1, 60, 51, 30, 4, 22, 25, 54, 21,
+  56, 59, 6, 63, 57, 62, 11, 36, 20, 34, 44, 52,
+];
+
+function md5Hex(text) {
+  return crypto.createHash('md5').update(text).digest('hex');
+}
+
+/** 去掉搜索结果里高亮的 <em> 标签与常见实体 */
+function stripHtml(s) {
+  return String(s || '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0*39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .trim();
+}
+
+/** 时长：数字（秒）或 `12:34` / `1:02:03` → 秒 */
+function parseDurationSec(val) {
+  if (typeof val === 'number' && Number.isFinite(val)) return Math.max(0, Math.round(val));
+  const text = String(val || '').trim();
+  if (!text) return 0;
+  if (/^\d+(\.\d+)?$/.test(text)) return Math.round(Number(text));
+  const parts = text.split(':').map((n) => Number(n) || 0);
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return 0;
+}
+
+/** 播放量：数字或「1.2万」「3.4亿」→ 数字 */
+function parseCount(val) {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  const text = String(val ?? '').trim();
+  if (!text) return 0;
+  const n = parseFloat(text);
+  if (!Number.isFinite(n)) return 0;
+  if (/亿/.test(text)) return Math.round(n * 1e8);
+  if (/万/.test(text)) return Math.round(n * 1e4);
+  return Math.round(n);
+}
+
+/** 热门 / 搜索 / 相关推荐三种接口的条目统一成一种结构（与渲染层 BiliFeedItem 对应） */
+function normalizeFeedItem(raw) {
+  const owner = raw && raw.owner ? raw.owner : {};
+  const stat = raw && raw.stat ? raw.stat : {};
+  const reason = raw && raw.rcmd_reason ? raw.rcmd_reason.content || '' : '';
+  return {
+    bvid: String((raw && raw.bvid) || ''),
+    cid: Number(raw && raw.cid) || 0,
+    title: stripHtml(raw && raw.title),
+    pic: httpsPic(String((raw && (raw.pic || raw.cover)) || '')),
+    ownerName: String(owner.name || (raw && (raw.author || raw.upname)) || ''),
+    duration: parseDurationSec(raw && raw.duration),
+    play: parseCount(stat.view ?? (raw && (raw.play ?? raw.view)) ?? 0),
+    danmaku: parseCount(stat.danmaku ?? (raw && (raw.danmaku ?? raw.video_review)) ?? 0),
+    pubdate: Number((raw && (raw.pubdate || raw.senddate)) || 0),
+    reason: String(reason || ''),
+    desc: stripHtml(raw && (raw.desc || raw.description || '')),
+  };
+}
+
+let wbiCache = { mixin: '', at: 0 };
+
+/** 取 WBI 签名密钥：未登录时 nav 可能返回 -101，但 data.wbi_img 仍然有效，所以不走 fetchJson */
+async function getWbiMixinKey(force = false) {
+  if (!force && wbiCache.mixin && Date.now() - wbiCache.at < 50 * 60 * 1000) return wbiCache.mixin;
+  const text = await getText(`${BILI_API}/x/web-interface/nav`);
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* 下面统一报错 */ }
+  const img = json && json.data && json.data.wbi_img ? json.data.wbi_img : null;
+  const pick = (u) => String(u || '').split('/').pop().split('.')[0];
+  const raw = pick(img && img.img_url) + pick(img && img.sub_url);
+  if (raw.length < 32) throw biliError(0, '拿不到 B站签名密钥，稍后再试');
+  const mixin = WBI_MIXIN_TAB.map((n) => raw[n]).join('').slice(0, 32);
+  wbiCache = { mixin, at: Date.now() };
+  return mixin;
+}
+
+function signWbi(params, mixinKey) {
+  const query = Object.keys(params)
+    .filter((k) => params[k] !== undefined && params[k] !== null && params[k] !== '')
+    .sort()
+    .map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(String(params[k]).replace(/[!'()*]/g, ''))}`)
+    .join('&');
+  return `${query}&w_rid=${md5Hex(query + mixinKey)}`;
+}
+
+/** 热门推荐流（首页「发现」） */
+async function fetchPopular(pn = 1, ps = 24) {
+  const page = Math.min(20, Math.max(1, Number(pn) || 1));
+  const size = Math.min(40, Math.max(6, Number(ps) || 24));
+  const data = await fetchJson(`${BILI_API}/x/web-interface/popular?ps=${size}&pn=${page}`);
+  const list = Array.isArray(data && data.list) ? data.list : [];
+  return {
+    items: list.map(normalizeFeedItem).filter((x) => x.bvid),
+    page,
+    hasMore: !(data && data.no_more === true) && list.length > 0,
+  };
+}
+
+/** 视频搜索（B站 搜索接口需要 WBI 签名） */
+async function fetchSearch(keyword, page = 1) {
+  const kw = String(keyword || '').trim();
+  if (!kw) throw biliError(0, '请输入要搜索的内容');
+  const mixin = await getWbiMixinKey();
+  const params = {
+    search_type: 'video',
+    keyword: kw,
+    page: Math.min(50, Math.max(1, Number(page) || 1)),
+    page_size: 24,
+    wts: Math.floor(Date.now() / 1000),
+  };
+  let data;
+  try {
+    data = await fetchJson(`${BILI_API}/x/web-interface/search/type?${signWbi(params, mixin)}`);
+  } catch (e) {
+    // 签名过期或被风控：强制刷新一次密钥再试
+    const code = (e && e.biliCode) || 0;
+    if (code !== -403 && code !== -352) throw e;
+    const fresh = await getWbiMixinKey(true);
+    params.wts = Math.floor(Date.now() / 1000);
+    data = await fetchJson(`${BILI_API}/x/web-interface/search/type?${signWbi(params, fresh)}`);
+  }
+  const list = Array.isArray(data && data.result) ? data.result : [];
+  const numPages = Number(data && data.numPages) || 1;
+  const cur = Number(data && data.page) || params.page;
+  return {
+    items: list.filter((x) => x && x.bvid).map(normalizeFeedItem),
+    page: cur,
+    numPages,
+    hasMore: cur < numPages,
+  };
+}
+
+/** 相关推荐（播放页「接下来」） */
+async function fetchRelated(bvid) {
+  const id = String(bvid || '').trim();
+  if (!/^BV[0-9A-Za-z]{10}$/i.test(id)) throw biliError(0, '视频号不合法');
+  const data = await fetchJson(`${BILI_API}/x/web-interface/archive/related?bvid=${encodeURIComponent(id)}`);
+  const list = Array.isArray(data) ? data : [];
+  return {
+    items: list
+      .map(normalizeFeedItem)
+      .filter((x) => x.bvid && x.bvid.toLowerCase() !== id.toLowerCase())
+      .slice(0, 16),
+  };
+}
+
+/** 热搜词（搜索框下方的快捷词）；拿不到就返回空数组，由页面用默认词兜底 */
+async function fetchHotwords(limit = 10) {
+  try {
+    const text = await getText('https://s.search.bilibili.com/main/hotword');
+    const json = JSON.parse(text);
+    const list = Array.isArray(json && json.list) ? json.list : [];
+    return list
+      .slice(0, limit)
+      .map((x) => ({
+        keyword: String((x && (x.keyword || x.show_name)) || '').trim(),
+        show: String((x && (x.show_name || x.keyword)) || '').trim(),
+      }))
+      .filter((x) => x.keyword);
+  } catch {
+    return [];
+  }
+}
+
+// ── 回环媒体流：把 B站 CDN（需要固定 Referer + 分片）代理给 <video>，支持 Range 拖动 ──
+// 安全约束：只监听 127.0.0.1 随机端口；ticket 随机 36 位十六进制、45 分钟过期；
+// 只能播放「刚由 playurl 解析出的那条直链」，不接受外部传入 URL。
+
+const STREAM_TTL = 45 * 60 * 1000;
+const STREAM_MAX_TICKETS = 24;
+const streamTickets = new Map(); // ticket -> { play, expires }
+
+function pruneStreams() {
+  const now = Date.now();
+  for (const [k, v] of streamTickets) if (v.expires < now) streamTickets.delete(k);
+  // Map 按插入顺序迭代：太多时淘汰最早的，避免长时间运行无限增长
+  while (streamTickets.size > STREAM_MAX_TICKETS) {
+    const first = streamTickets.keys().next().value;
+    if (first === undefined) break;
+    streamTickets.delete(first);
+  }
+}
+
+function followUpstream(url, range, hops = 0) {
+  return new Promise((resolve, reject) => {
+    let target;
+    try { target = assertHttps(url); } catch (e) { return reject(e); }
+    const headers = { ...BILI_HEADERS, ...(range ? { Range: range } : {}) };
+    const req = https.get(target, { headers }, (res) => {
+      const status = res.statusCode || 0;
+      if ([301, 302, 303, 307, 308].includes(status) && res.headers.location && hops < MAX_REDIRECTS) {
+        res.resume();
+        resolve(followUpstream(new URL(res.headers.location, target).href, range, hops + 1));
+        return;
+      }
+      resolve({ req, res });
+    });
+    req.on('error', reject);
+    req.setTimeout(30000, () => req.destroy(new Error('CDN 连接超时')));
+  });
+}
+
+/**
+ * 由本地服务（server.cjs）在 `/api/bili-stream` 路由上调用，与页面同源：
+ * Chromium 的媒体加载安全检查只放行同源或安全上下文里的媒体地址，另开端口会被拒。
+ */
+async function handleStreamRequest(req, res) {
+  const send = (status, text) => {
+    if (res.headersSent) {
+      try { res.end(); } catch { /* noop */ }
+      return;
+    }
+    res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(text);
+  };
+  if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'method not allowed');
+  let ticket = '';
+  try {
+    const u = new URL(req.url || '/', 'http://127.0.0.1');
+    if (u.pathname !== '/api/bili-stream') return send(404, 'not found');
+    ticket = u.searchParams.get('k') || '';
+  } catch {
+    return send(400, 'bad request');
+  }
+  const entry = streamTickets.get(ticket);
+  if (!entry || entry.expires < Date.now()) {
+    if (entry) streamTickets.delete(ticket);
+    return send(404, 'stream expired');
+  }
+  const segments = entry.play && entry.play.segments;
+  if (!Array.isArray(segments) || segments.length !== 1 || !segments[0].length) {
+    return send(409, 'not-playable');
+  }
+  let upstream = null;
+  for (const candidate of segments[0]) {
+    try {
+      const r = await followUpstream(candidate, req.headers.range || '');
+      if ((r.res.statusCode || 0) < 400) {
+        upstream = r;
+        break;
+      }
+      r.res.resume();
+      try { r.req.destroy(); } catch { /* noop */ }
+    } catch {
+      /* 换下一条备用源 */
+    }
+  }
+  if (!upstream) return send(502, 'cdn unreachable');
+  const { req: upReq, res: upRes } = upstream;
+  const status = upRes.statusCode || 200;
+  const headers = { 'Cache-Control': 'no-store' };
+  for (const name of ['content-type', 'content-length', 'content-range', 'accept-ranges', 'last-modified', 'etag']) {
+    if (upRes.headers[name]) headers[name] = upRes.headers[name];
+  }
+  if (!headers['content-type']) headers['content-type'] = 'video/mp4';
+  res.writeHead(status, headers);
+  if (req.method === 'HEAD') {
+    upRes.resume();
+    res.end();
+    return;
+  }
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    try { upRes.destroy(); } catch { /* noop */ }
+    try { upReq.destroy(); } catch { /* noop */ }
+  };
+  res.on('close', cleanup);
+  upRes.on('error', () => { try { res.destroy(); } catch { /* noop */ } });
+  upRes.pipe(res);
+}
+
+function closeMediaServer() {
+  streamTickets.clear();
+}
+
+async function createStreamTicket({ bvid, cid, qn, sessdata }) {
+  if (!bvid || !cid) throw biliError(0, '缺少视频号或分P信息');
+  const quality = Number(qn) || 64;
+  if (quality > ANONYMOUS_PLAY_MAX_QN) {
+    throw biliError(-403, '网页播放器最高支持 720P，1080P 请下载后观看');
+  }
+  const play = await resolvePlay({ bvid, cid, qn: quality, sessdata });
+  pruneStreams();
+  const ticket = crypto.randomBytes(18).toString('hex');
+  streamTickets.set(ticket, { play, expires: Date.now() + STREAM_TTL });
+  const playable = play.mode === 'durl' && Array.isArray(play.segments) && play.segments.length === 1;
+  return {
+    url: playable ? `/api/bili-stream?k=${ticket}` : '',
+    mode: play.mode,
+    quality: play.quality,
+    accept: play.accept,
+    size: play.size,
+    segments: Array.isArray(play.segments) ? play.segments.length : 0,
+    playable,
+  };
+}
+
 // ───────────────────────── IPC ─────────────────────────
 
 function registerBiliIpc(getWindow) {
@@ -805,6 +1120,17 @@ function registerBiliIpc(getWindow) {
       return { sessdata: '', expires: 0 };
     }
   });
+
+  // ── 发现 / 搜索 / 相关推荐 / 热搜词 / 原生播放流 ──
+  ipcMain.handle('penmods:bili-feed', async (_e, { pn, ps } = {}) => fetchPopular(pn, ps));
+
+  ipcMain.handle('penmods:bili-search', async (_e, { keyword, page } = {}) => fetchSearch(keyword, page));
+
+  ipcMain.handle('penmods:bili-related', async (_e, { bvid } = {}) => fetchRelated(bvid));
+
+  ipcMain.handle('penmods:bili-hotwords', async () => ({ items: await fetchHotwords() }));
+
+  ipcMain.handle('penmods:bili-stream', async (_e, params = {}) => createStreamTicket(params));
 }
 
-module.exports = { registerBiliIpc, BILI_HEADERS };
+module.exports = { registerBiliIpc, handleStreamRequest, closeMediaServer, BILI_HEADERS };

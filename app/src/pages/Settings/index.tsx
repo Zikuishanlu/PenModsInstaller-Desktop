@@ -12,7 +12,7 @@ import {
 import { SESSDATA_KEY, clearSecret, getSecret, setSecret } from '../../lib/secret-store';
 import { isBiliAvailable, requireBili } from '../../lib/bili-client';
 import {
-  IconCheck, IconEye, IconEyeOff, IconRefresh, IconSettings, IconShield, IconTrash, IconVideo,
+  IconCheck, IconEye, IconEyeOff, IconRefresh, IconShield, IconTrash, IconVideo,
 } from '../../components/icons';
 
 /**
@@ -43,12 +43,12 @@ function Card({
   children: ReactNode;
 }) {
   return (
-    <section className="bg-white border border-[#e2e8f0] rounded-xl p-5 space-y-4">
-      <div className="flex items-start gap-2">
-        <span className="text-[#2563eb] mt-0.5 flex-shrink-0">{icon}</span>
+    <section className="card hover-lift space-y-4">
+      <div className="flex items-start gap-3">
+        <span className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-full bg-[#e8f6fb] text-[#00a1d6] ring-1 ring-[#d9f0f9]">{icon}</span>
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-[#0f172a]">{title}</h2>
-          {desc && <p className="text-[11px] text-[#94a3b8] mt-0.5 leading-relaxed">{desc}</p>}
+          <h2 className="text-[14px] font-semibold text-[#38414f]">{title}</h2>
+          {desc && <p className="mt-0.5 text-[11px] leading-relaxed text-[#8a92a0]">{desc}</p>}
         </div>
       </div>
       {children}
@@ -59,12 +59,12 @@ function Card({
 function Hint({ kind, children }: { kind: 'ok' | 'error' | 'info'; children: ReactNode }) {
   const style =
     kind === 'ok'
-      ? 'text-[#15803d] bg-[#f0fdf4] border-[#bbf7d0]'
+      ? 'text-[#0d8a68] bg-[#ebfbf4] border-[#b3ecd9]'
       : kind === 'error'
-        ? 'text-[#dc2626] bg-[#fef2f2] border-[#fecaca]'
-        : 'text-[#64748b] bg-[#f8fafc] border-[#e2e8f0]';
+        ? 'text-[#e05a5a] bg-[#fdeeee] border-[#f6d5d5]'
+        : 'text-[#5e6570] bg-[#f6f7fb] border-[#e8ebf1]';
   return (
-    <p className={`text-[11px] border rounded-lg px-2.5 py-1.5 ${style}`}>{children}</p>
+    <p className={`rounded-xl border px-3 py-2 text-[11px] leading-relaxed ${style}`}>{children}</p>
   );
 }
 
@@ -261,14 +261,10 @@ export function Settings(props: SettingsProps) {
     : '未配置（匿名限额 60 次/小时，市场扫描多时会触发限流）';
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h2 className="text-sm font-semibold text-[#0f172a] flex items-center gap-1.5">
-          <IconSettings className="w-4 h-4" /> 设置
-        </h2>
-        <p className="text-[11px] text-[#94a3b8] mt-0.5">
-          这里的配置都只保存在本机（浏览器 localStorage），不会上传到任何地方
-        </p>
+    <div className="space-y-4 rise-in">
+      <div className="flex items-center gap-2 rounded-2xl border border-[#eef0f5] bg-[#f7f8fb] px-4 py-2.5 text-[11px] text-[#5e6570] backdrop-blur">
+        <IconShield className="h-3.5 w-3.5 flex-shrink-0 text-[#00a1d6]" />
+        这里的配置都只保存在本机，不会上传到任何地方
       </div>
 
       {/* ── GitHub 访问 ── */}
@@ -278,7 +274,7 @@ export function Settings(props: SettingsProps) {
         icon={<IconShield className="w-4 h-4" />}
       >
         <div className="space-y-2">
-          <label className="text-[10px] text-[#94a3b8] block">GitHub Token（可选）</label>
+          <label className="text-[10px] text-[#8a92a0] block">GitHub Token（可选）</label>
           <div className="flex gap-2">
             <div className="relative flex-1">
               <input
@@ -287,42 +283,42 @@ export function Settings(props: SettingsProps) {
                 type={showToken ? 'text' : 'password'}
                 placeholder="ghp_… / github_pat_…"
                 spellCheck={false}
-                className="w-full px-3 py-2 pr-9 text-xs border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] font-mono"
+                className="w-full px-3 py-2 pr-9 text-xs border border-[#e8ebf1] rounded-xl outline-none focus:border-[#00a1d6] font-mono"
               />
               <button
                 type="button"
                 onClick={() => setShowToken((v) => !v)}
                 title={showToken ? '隐藏' : '显示'}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[#94a3b8] hover:text-[#0f172a] p-0.5"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[#8a92a0] hover:text-[#38414f] p-0.5"
               >
                 {showToken ? <IconEyeOff className="w-4 h-4" /> : <IconEye className="w-4 h-4" />}
               </button>
             </div>
             <button
               onClick={saveToken}
-              className="text-[11px] px-3 py-2 bg-[#0f172a] text-white rounded-lg hover:bg-[#1e293b] flex-shrink-0"
+              className="btn btn-primary btn-sm flex-shrink-0"
             >
               保存
             </button>
             <button
               onClick={() => void checkRate()}
               disabled={checking}
-              className="text-[11px] px-3 py-2 border border-[#e2e8f0] rounded-lg text-[#64748b] hover:bg-[#f8fafc] flex items-center gap-1 flex-shrink-0 disabled:opacity-50"
+              className="btn btn-ghost btn-sm flex-shrink-0"
             >
               {checking ? <IconRefresh className="w-3.5 h-3.5 animate-spin" /> : <IconRefresh className="w-3.5 h-3.5" />}
               测试连接
             </button>
           </div>
-          <p className="text-[10px] text-[#94a3b8]">{tokenHint}</p>
+          <p className="text-[10px] text-[#8a92a0]">{tokenHint}</p>
           {tokenMsg && <Hint kind={tokenMsg.kind}>{tokenMsg.text}</Hint>}
           {rate && (
-            <p className="text-[10px] text-[#94a3b8]">
+            <p className="text-[10px] text-[#8a92a0]">
               Core 限额 {rate.remaining} / {rate.limit}（GitHub 每小时重置一次）
             </p>
           )}
-          <p className="text-[10px] text-[#94a3b8]">
+          <p className="text-[10px] text-[#8a92a0]">
             在 GitHub <em>Settings → Developer settings → Personal access tokens</em> 生成，只需
-            <code className="bg-[#f1f5f9] px-1 rounded mx-0.5">public_repo</code>（或只读 <code className="bg-[#f1f5f9] px-1 rounded">read:user</code>）即可。
+            <code className="bg-[#f0f8fc] px-1 rounded mx-0.5">public_repo</code>（或只读 <code className="bg-[#f0f8fc] px-1 rounded">read:user</code>）即可。
           </p>
         </div>
 
@@ -335,22 +331,18 @@ export function Settings(props: SettingsProps) {
         icon={<IconShield className="w-4 h-4" />}
       >
         <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex rounded-lg bg-[#f1f5f9] p-0.5">
+          <div className="segmented">
             {([['usb', 'USB 数据线'], ['ssh', 'SSH 无线']] as const).map(([id, label]) => (
               <button
                 key={id}
                 onClick={() => props.onConnModeChange(id)}
-                className={`px-3 py-1.5 text-xs rounded-md transition-colors ${
-                  props.connMode === id
-                    ? 'bg-white text-[#0f172a] shadow-sm font-medium'
-                    : 'text-[#64748b] hover:text-[#0f172a]'
-                }`}
+                className={props.connMode === id ? 'active' : ''}
               >
                 {label}
               </button>
             ))}
           </div>
-          <p className="text-[10px] text-[#94a3b8] flex-1 min-w-[12rem]">
+          <p className="text-[10px] text-[#8a92a0] flex-1 min-w-[12rem]">
             USB 需要打开设备的 ADB 调试；SSH 需要设备已开启 SSH 服务（可在「开启 SSH」页打开）。
           </p>
         </div>
@@ -359,28 +351,28 @@ export function Settings(props: SettingsProps) {
           <div className="space-y-2">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-[10px] text-[#94a3b8] block mb-1">默认主机（IP）</label>
+                <label className="text-[10px] text-[#8a92a0] block mb-1">默认主机（IP）</label>
                 <input
                   value={props.sshHost}
                   onChange={(e) => props.onSshHostChange(e.target.value)}
                   placeholder="192.168.1.100"
                   spellCheck={false}
-                  className="w-full px-3 py-2 text-xs border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] font-mono"
+                  className="w-full px-3 py-2 text-xs border border-[#e8ebf1] rounded-xl outline-none focus:border-[#00a1d6] font-mono"
                 />
               </div>
               <div>
-                <label className="text-[10px] text-[#94a3b8] block mb-1">默认端口</label>
+                <label className="text-[10px] text-[#8a92a0] block mb-1">默认端口</label>
                 <input
                   value={props.sshPort}
                   onChange={(e) => props.onSshPortChange(e.target.value)}
                   placeholder="22"
                   spellCheck={false}
-                  className="w-full px-3 py-2 text-xs border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] font-mono"
+                  className="w-full px-3 py-2 text-xs border border-[#e8ebf1] rounded-xl outline-none focus:border-[#00a1d6] font-mono"
                 />
               </div>
             </div>
-            <p className="text-[10px] text-[#94a3b8]">
-              密码不保存在本机 —— 每次连接时在顶部状态栏输入，默认用户名 <code className="bg-[#f1f5f9] px-1 rounded">root</code>。
+            <p className="text-[10px] text-[#8a92a0]">
+              密码不保存在本机 —— 每次连接时在顶部状态栏输入，默认用户名 <code className="bg-[#f0f8fc] px-1 rounded">root</code>。
             </p>
           </div>
         )}
@@ -394,18 +386,18 @@ export function Settings(props: SettingsProps) {
       >
         <div className="space-y-3">
           <div>
-            <label className="text-[10px] text-[#94a3b8] block mb-1">保存目录（本机）</label>
+            <label className="text-[10px] text-[#8a92a0] block mb-1">保存目录（本机）</label>
             <div className="flex gap-2">
               <input
                 value={bili.dir}
                 readOnly
                 placeholder={isBiliAvailable() ? '默认：下载目录\PenMods视频' : '仅桌面端可用'}
-                className="flex-1 px-3 py-2 text-xs border border-[#e2e8f0] rounded-lg outline-none bg-[#f8fafc] text-[#334155] font-mono truncate"
+                className="flex-1 px-3 py-2 text-xs border border-[#e8ebf1] rounded-xl outline-none bg-[#f6f7fb] text-[#4b5565] font-mono truncate"
               />
               <button
                 onClick={() => void pickBiliDir()}
                 disabled={!isBiliAvailable()}
-                className="text-[11px] px-3 py-2 border border-[#e2e8f0] rounded-lg text-[#64748b] hover:bg-[#f8fafc] flex-shrink-0 disabled:opacity-40"
+                className="btn btn-ghost btn-sm flex-shrink-0"
               >
                 更改
               </button>
@@ -414,21 +406,21 @@ export function Settings(props: SettingsProps) {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-[10px] text-[#94a3b8] block mb-1">笔上目录（推送目标）</label>
+              <label className="text-[10px] text-[#8a92a0] block mb-1">笔上目录（推送目标）</label>
               <input
                 value={bili.deviceDir}
                 onChange={(e) => setBili(saveBiliSettings({ deviceDir: e.target.value }))}
                 placeholder={DEFAULT_DEVICE_DIR}
                 spellCheck={false}
-                className="w-full px-3 py-2 text-xs border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] font-mono"
+                className="w-full px-3 py-2 text-xs border border-[#e8ebf1] rounded-xl outline-none focus:border-[#00a1d6] font-mono"
               />
             </div>
             <div>
-              <label className="text-[10px] text-[#94a3b8] block mb-1">同时下载数</label>
+              <label className="text-[10px] text-[#8a92a0] block mb-1">同时下载数</label>
               <select
                 value={bili.parallel}
                 onChange={(e) => setBili(saveBiliSettings({ parallel: Number(e.target.value) }))}
-                className="w-full px-3 py-2 text-xs border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] bg-white"
+                className="w-full px-3 py-2 text-xs border border-[#e8ebf1] rounded-xl outline-none focus:border-[#00a1d6] bg-white"
               >
                 {[1, 2, 3].map((n) => (
                   <option key={n} value={n}>{n} 个</option>
@@ -442,14 +434,14 @@ export function Settings(props: SettingsProps) {
               type="checkbox"
               checked={bili.autoPush}
               onChange={() => setBili(saveBiliSettings({ autoPush: !bili.autoPush }))}
-              className="accent-[#2563eb]"
+              className="accent-[#00a1d6]"
             />
-            <span className="text-[11px] text-[#0f172a]">下载完成后自动推送到笔</span>
-            <span className="text-[10px] text-[#94a3b8]">默认关闭；没合并的双轨文件不会自动推</span>
+            <span className="text-[11px] text-[#38414f]">下载完成后自动推送到笔</span>
+            <span className="text-[10px] text-[#8a92a0]">默认关闭；没合并的双轨文件不会自动推</span>
           </label>
 
-          <div className="border-t border-[#e2e8f0] pt-3 space-y-2">
-            <label className="text-[10px] text-[#94a3b8] block">SESSDATA（1080P 需要）</label>
+          <div className="border-t border-[#e8ebf1] pt-3 space-y-2">
+            <label className="text-[10px] text-[#8a92a0] block">SESSDATA（1080P 需要）</label>
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <input
@@ -458,12 +450,12 @@ export function Settings(props: SettingsProps) {
                   type={showSessdata ? 'text' : 'password'}
                   placeholder={sessdataSet ? '已保存（重新输入可覆盖）' : '粘贴 SESSDATA'}
                   spellCheck={false}
-                  className="w-full px-3 py-2 pr-9 text-xs border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] font-mono"
+                  className="w-full px-3 py-2 pr-9 text-xs border border-[#e8ebf1] rounded-xl outline-none focus:border-[#00a1d6] font-mono"
                 />
                 <button
                   type="button"
                   onClick={() => setShowSessdata((v) => !v)}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[#94a3b8] hover:text-[#0f172a] p-0.5"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[#8a92a0] hover:text-[#38414f] p-0.5"
                   title={showSessdata ? '隐藏' : '显示'}
                 >
                   {showSessdata ? <IconEyeOff className="w-4 h-4" /> : <IconEye className="w-4 h-4" />}
@@ -471,38 +463,38 @@ export function Settings(props: SettingsProps) {
               </div>
               <button
                 onClick={() => void saveSessdata()}
-                className="text-[11px] px-3 py-2 bg-[#0f172a] text-white rounded-lg hover:bg-[#1e293b] flex-shrink-0"
+                className="btn btn-primary btn-sm flex-shrink-0"
               >
                 保存
               </button>
               {sessdataSet && (
                 <button
                   onClick={() => void clearSessdata()}
-                  className="text-[11px] px-3 py-2 border border-[#fecaca] text-[#dc2626] rounded-lg hover:bg-[#fef2f2] flex-shrink-0"
+                  className="btn btn-danger btn-sm flex-shrink-0"
                 >
                   清除
                 </button>
               )}
             </div>
-            <p className="text-[10px] text-[#94a3b8]">
-              最省事的办法：打开「视频 → 浏览」，在里面正常登录 B站，登录态会自动带过来，这里就能看到「已保存」。
-              也可以手动填：浏览器登录 B站 → F12 → Application → Cookies → 复制 <code className="bg-[#f1f5f9] px-1 rounded">SESSDATA</code>。
+            <p className="text-[10px] leading-relaxed text-[#8a92a0]">
+              最省事的办法：打开「视频 → 网页版」，在里面正常登录 B站，登录态会自动带过来，这里就能看到「已保存」。
+              也可以手动填：浏览器登录 B站 → F12 → Application → Cookies → 复制 <code className="rounded-md bg-white px-1 py-0.5">SESSDATA</code>。
               只用于拉 1080P，存在本机 IndexedDB 里，不写 localStorage、不上传。
             </p>
             {sessMsg && <Hint kind={sessMsg.kind}>{sessMsg.text}</Hint>}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-[11px]">
-            <span className="text-[10px] text-[#94a3b8]">ffmpeg</span>
+          <div className="glass-soft flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-[11px]">
+            <span className="text-[10px] font-medium text-[#5e6570]">ffmpeg</span>
             {ffmpeg?.found ? (
-              <span className="text-[#15803d]">已找到{ffmpeg.version ? ` · ${ffmpeg.version.replace(/^ffmpeg version /, '')}` : ''}</span>
+              <span className="text-[#0d8a68]">已找到{ffmpeg.version ? ` · ${ffmpeg.version.replace(/^ffmpeg version /, '')}` : ''}</span>
             ) : (
-              <span className="text-[#b45309]">未找到（1080P 只能下载不合并）</span>
+              <span className="text-[#b77a16]">未找到（1080P 只能下载不合并）</span>
             )}
             <button
               onClick={() => void detectFfmpeg()}
               disabled={ffmpegBusy || !isBiliAvailable()}
-              className="ml-auto text-[10px] px-2.5 py-1 border border-[#e2e8f0] rounded-lg text-[#64748b] hover:bg-[#f8fafc] flex items-center gap-1 disabled:opacity-50"
+              className="btn btn-ghost btn-xs ml-auto"
             >
               <IconRefresh className={`w-3 h-3 ${ffmpegBusy ? 'animate-spin' : ''}`} /> 重新检测
             </button>
@@ -519,18 +511,18 @@ export function Settings(props: SettingsProps) {
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={clearLocal}
-            className="text-[11px] px-3 py-1.5 border border-[#fecaca] text-[#dc2626] rounded-lg hover:bg-[#fef2f2] flex items-center gap-1"
+            className="btn btn-danger btn-sm"
           >
             <IconTrash className="w-3.5 h-3.5" /> 清除本地设置
           </button>
-          <span className="text-[10px] text-[#94a3b8]">
+          <span className="text-[10px] text-[#8a92a0]">
             GitHub Token / 连接方式 / SSH 地址 / 页签记忆 / 视频设置 / SESSDATA
           </span>
         </div>
         {cleared && (
           <Hint kind="ok">
             已清除。刷新页面后会回到默认状态
-            <button onClick={() => location.reload()} className="ml-2 underline hover:text-[#15803d]">立即刷新</button>
+            <button onClick={() => location.reload()} className="ml-2 underline hover:text-[#0d8a68]">立即刷新</button>
           </Hint>
         )}
       </Card>
@@ -542,33 +534,33 @@ export function Settings(props: SettingsProps) {
         icon={<IconCheck className="w-4 h-4" />}
       >
         {/* 检查更新：桌面端本体，跟设备侧 OTA 无关 */}
-        <div className="border border-[#e2e8f0] rounded-lg px-3 py-2 space-y-2">
+        <div className="glass-soft space-y-2.5 rounded-2xl px-3.5 py-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] text-[#0f172a] font-medium">
+            <span className="text-[12px] font-medium text-[#38414f]">
               桌面端本体 {version ? 'v' + version : '—'}
             </span>
             <button
               onClick={() => void runUpdateCheck()}
               disabled={updateState === 'checking' || !version}
-              className="text-[11px] px-2.5 py-1 border border-[#e2e8f0] rounded-lg text-[#334155] hover:bg-[#f8fafc] disabled:opacity-50 flex items-center gap-1"
+              className="btn btn-ghost btn-xs"
             >
               <IconRefresh className={`w-3.5 h-3.5 ${updateState === 'checking' ? 'animate-spin' : ''}`} />
               {updateState === 'checking' ? '检查中…' : '检查更新'}
             </button>
             {updateState === 'done' && update && !update.hasUpdate && (
-              <span className="text-[11px] text-[#15803d]">已是最新版本</span>
+              <span className="text-[11px] text-[#0d8a68]">已是最新版本</span>
             )}
             {updateState === 'done' && update && update.hasUpdate && (
-              <span className="text-[11px] text-[#b45309] font-medium">有新版本 v{update.latest}</span>
+              <span className="text-[11px] text-[#b77a16] font-medium">有新版本 v{update.latest}</span>
             )}
-            {checkedAt && <span className="text-[10px] text-[#94a3b8]">{checkedAt} 检查</span>}
+            {checkedAt && <span className="text-[10px] text-[#8a92a0]">{checkedAt} 检查</span>}
           </div>
           {updateState === 'error' && (
-            <p className="text-[11px] text-[#dc2626]">{updateErr || '检查失败'}</p>
+            <p className="text-[11px] text-[#e05a5a]">{updateErr || '检查失败'}</p>
           )}
           {updateState === 'done' && update && update.hasUpdate && (
             <>
-              <p className="text-[11px] text-[#64748b]">
+              <p className="text-[11px] text-[#5e6570]">
                 当前 v{update.current} → 最新 v{update.latest}
                 {update.publishedAt && ` · ${update.publishedAt.slice(0, 10)} 发布`}
               </p>
@@ -577,14 +569,14 @@ export function Settings(props: SettingsProps) {
                   href={update.url}
                   target="_blank"
                   rel="noopener"
-                  className="text-[11px] px-2.5 py-1 bg-[#2563eb] text-white rounded-lg hover:bg-[#1d4ed8]"
+                  className="btn btn-primary btn-xs"
                 >
                   去下载新版本
                 </a>
-                <span className="text-[10px] text-[#94a3b8]">不会自动更新，下载后关掉本程序再安装</span>
+                <span className="text-[10px] text-[#8a92a0]">不会自动更新，下载后关掉本程序再安装</span>
               </div>
               {update.notes && (
-                <pre className="text-[10px] text-[#64748b] bg-[#f8fafc] border border-[#e2e8f0] rounded-lg p-2 max-h-32 overflow-auto whitespace-pre-wrap break-words">
+                <pre className="text-[10px] text-[#5e6570] bg-[#f6f7fb] border border-[#e8ebf1] rounded-xl p-2 max-h-32 overflow-auto whitespace-pre-wrap break-words">
                   {update.notes}
                 </pre>
               )}
@@ -592,18 +584,18 @@ export function Settings(props: SettingsProps) {
           )}
         </div>
 
-        <div className="text-[11px] text-[#64748b] space-y-1.5">
+        <div className="text-[11px] text-[#5e6570] space-y-1.5">
           <p>
-            本项目基于 <a href={BRAND.upstream} target="_blank" rel="noopener" className="text-[#2563eb] hover:underline">PenUniverse/PenMods</a>
+            本项目基于 <a href={BRAND.upstream} target="_blank" rel="noopener" className="text-[#00a1d6] hover:underline">PenUniverse/PenMods</a>
             {' '}修改，遵循 {BRAND.license} 协议，仅供学习研究使用。
           </p>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
-            <a href={BRAND.repo} target="_blank" rel="noopener" className="text-[#2563eb] hover:underline">项目仓库</a>
-            <a href={BRAND.webRepo} target="_blank" rel="noopener" className="text-[#2563eb] hover:underline">网页版源码</a>
-            <a href={BRAND.site} target="_blank" rel="noopener" className="text-[#2563eb] hover:underline">在线版</a>
-            <a href={BRAND.licenseUrl} target="_blank" rel="noopener" className="text-[#2563eb] hover:underline">{BRAND.license} 许可证</a>
+            <a href={BRAND.repo} target="_blank" rel="noopener" className="text-[#00a1d6] hover:underline">项目仓库</a>
+            <a href={BRAND.webRepo} target="_blank" rel="noopener" className="text-[#00a1d6] hover:underline">网页版源码</a>
+            <a href={BRAND.site} target="_blank" rel="noopener" className="text-[#00a1d6] hover:underline">在线版</a>
+            <a href={BRAND.licenseUrl} target="_blank" rel="noopener" className="text-[#00a1d6] hover:underline">{BRAND.license} 许可证</a>
           </div>
-          <p className="text-[10px] text-[#94a3b8]">©{BRAND.year} {BRAND.author}</p>
+          <p className="text-[10px] text-[#8a92a0]">©{BRAND.year} {BRAND.author}</p>
         </div>
       </Card>
     </div>

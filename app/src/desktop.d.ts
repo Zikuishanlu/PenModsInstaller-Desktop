@@ -1,9 +1,15 @@
 /** Electron preload 暴露的桌面能力（浏览器打开时为 undefined） */
 import type {
+  BiliFeedItem,
+  BiliFeedResult,
+  BiliHotword,
   BiliLocalItem,
   BiliPlayInfo,
   BiliProgressEvent,
   BiliQuality,
+  BiliRelatedResult,
+  BiliSearchResult,
+  BiliStreamInfo,
   BiliTaskPhase,
   BiliVideoInfo,
 } from './lib/bilibili';
@@ -47,6 +53,12 @@ declare global {
         read: (p: { path: string; offset: number; length: number }) => Promise<Uint8Array>;
         /** 内嵌 B站 浏览器的登录态（SESSDATA）；没登录返回空串 */
         sessionCookie: () => Promise<{ sessdata: string; expires: number }>;
+        /** 发现流 / 搜索 / 相关推荐 / 热搜词 / 原生播放流 */
+        feed: (p: { pn?: number; ps?: number }) => Promise<BiliFeedResult>;
+        search: (p: { keyword: string; page?: number }) => Promise<BiliSearchResult>;
+        related: (p: { bvid: string }) => Promise<BiliRelatedResult>;
+        hotwords: () => Promise<{ items: BiliHotword[] }>;
+        stream: (p: { bvid: string; cid: number; qn?: BiliQuality; sessdata?: string }) => Promise<BiliStreamInfo>;
         onProgress: (cb: (e: BiliProgressEvent & { phase: BiliTaskPhase }) => void) => () => void;
       };
     };

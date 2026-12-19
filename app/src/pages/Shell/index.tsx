@@ -4,6 +4,7 @@ import { FitAddon } from 'xterm-addon-fit';
 import 'xterm/css/xterm.css';
 import { setShellCallbacks, shellWrite } from '../../lib/ssh';
 import { AdbManager } from '../../lib/adb';
+import { ConnectPrompt } from '../../components/ConnectPrompt';
 
 export interface ShellProps {
   adb: AdbManager | null;
@@ -25,7 +26,7 @@ export function Shell({ adb, connected, connectionType }: ShellProps) {
       cursorBlink: true,
       fontSize: 13,
       fontFamily: "'JetBrains Mono', 'Cascadia Code', monospace",
-      theme: { background: '#0f172a', foreground: '#e2e8f0', cursor: '#38bdf8' },
+      theme: { background: '#1c232e', foreground: '#d9f1fa', cursor: '#6fd3f2' },
       allowTransparency: false,
     });
 
@@ -128,15 +129,15 @@ export function Shell({ adb, connected, connectionType }: ShellProps) {
 
   if (!connected) {
     return (
-      <div className="bg-white border border-[#e2e8f0] rounded-xl py-12 text-center">
-        <p className="text-sm text-[#94a3b8]">请先连接设备</p>
-        <p className="text-xs text-[#cbd5e1] mt-1">顶部连接栏 → USB 或 SSH</p>
-      </div>
+      <ConnectPrompt
+        title="请先连接设备"
+        desc="在顶部连接栏选择 USB 或 SSH，连上后这里会打开设备的交互式终端。"
+      />
     );
   }
 
   return (
-    <div className="bg-[#0f172a] border border-[#e2e8f0] rounded-xl overflow-hidden" style={{ height: 'calc(100vh - 220px)', minHeight: '400px' }}>
+    <div className="overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br from-[#232b37] to-[#1c232e] shadow-[0_18px_44px_-22px_rgba(13,35,64,0.7)]" style={{ height: 'calc(100vh - 220px)', minHeight: '400px' }}>
       <div ref={termRef} style={{ height: '100%', width: '100%' }} />
     </div>
   );

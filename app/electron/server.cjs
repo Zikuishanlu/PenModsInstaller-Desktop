@@ -539,6 +539,12 @@ async function startServer({ root, appVersion }) {
     }
     if (url.pathname === '/api/gh') return handleGh(req, res, url);
     if (url.pathname === '/api/dl') return handleDownload(req, res, url);
+    // B站 原生播放流：只播放主进程刚解析出的直链（ticket 校验在 bili.cjs 内），与页面同源
+    if (url.pathname === '/api/bili-stream') {
+      return require('./bili.cjs').handleStreamRequest(req, res).catch(() => {
+        try { res.writeHead(502); res.end('stream error'); } catch { /* noop */ }
+      });
+    }
     if (url.pathname === '/api/info') {
       return sendJson(res, 200, {
         app: 'penmods-installer-desktop',

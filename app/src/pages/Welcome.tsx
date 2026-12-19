@@ -51,7 +51,7 @@ export function Welcome({ onStart }: WelcomeProps) {
       </p>
 
       {/* 兼容性提示 */}
-      <div className="mt-8 px-4 py-3 bg-yellow-50 border border-yellow-200 rounded-lg text-xs text-yellow-700 max-w-md">
+      <div className="mt-8 px-4 py-3 bg-yellow-50 border border-yellow-200 rounded-xl text-xs text-yellow-700 max-w-md">
         ⚠️ 安装 PenMods 会屏蔽官方系统更新。如需更新需先卸载 Mod。操作有风险，请自行承担。
       </div>
     </div>

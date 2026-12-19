@@ -119,20 +119,20 @@ export function PluginMarket({ conn, connected, onLog }: PluginMarketProps) {
       <div className="card p-4 space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-[#0f172a] flex items-center gap-1.5">
+            <h2 className="text-sm font-semibold text-[#38414f] flex items-center gap-1.5">
               <IconPackage className="w-4 h-4" /> 插件市场
             </h2>
-            <p className="text-[11px] text-[#94a3b8] mt-0.5">
-              内置清单里的插件仓库各读一份 <code className="bg-[#f1f5f9] px-1 rounded">metadata.json</code>，直接装到设备的 PenMods 插件目录
+            <p className="text-[11px] text-[#8a92a0] mt-0.5">
+              内置清单里的插件仓库各读一份 <code className="bg-[#f0f8fc] px-1 rounded">metadata.json</code>，直接装到设备的 PenMods 插件目录
             </p>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0">
             <button onClick={() => setShowSettings(s => !s)}
-              className="text-[11px] px-2 py-1.5 border border-[#e2e8f0] rounded-lg text-[#64748b] hover:bg-[#f8fafc]">
+              className="btn btn-ghost btn-xs">
               设置
             </button>
             <button onClick={() => void load(true)} disabled={loading}
-              className="text-[11px] px-2 py-1.5 border border-[#e2e8f0] rounded-lg text-[#64748b] hover:bg-[#f8fafc] flex items-center gap-1 disabled:opacity-50">
+              className="btn btn-ghost btn-xs flex items-center gap-1 disabled:opacity-50">
               {loading ? <Spinner /> : <IconRefresh className="w-3.5 h-3.5" />} 刷新
             </button>
           </div>
@@ -141,60 +141,60 @@ export function PluginMarket({ conn, connected, onLog }: PluginMarketProps) {
         <div className="flex flex-col sm:flex-row gap-2">
           <input value={query} onChange={e => setQuery(e.target.value)}
             placeholder="搜索插件名称 / 描述…"
-            className="flex-1 px-3 py-2 text-xs border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb]" />
+            className="flex-1 px-3 py-2 text-xs border border-[#e8ebf1] rounded-xl outline-none focus:border-[#00a1d6]" />
         </div>
 
         {showSettings && (
-          <div className="border border-[#e2e8f0] rounded-lg p-3 space-y-2 bg-[#f8fafc]">
-            <label className="text-[10px] text-[#94a3b8] block">GitHub Token（可选，仅用于提高 API 限额；本地保存）</label>
+          <div className="border border-[#e8ebf1] rounded-xl p-3 space-y-2 bg-[#f6f7fb]">
+            <label className="text-[10px] text-[#8a92a0] block">GitHub Token（可选，仅用于提高 API 限额；本地保存）</label>
             <div className="flex gap-2">
               <input value={token} onChange={e => setTokenState(e.target.value)} type="password"
                 placeholder="ghp_… / github_pat_…"
-                className="flex-1 px-3 py-1.5 text-xs border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] font-mono bg-white" />
+                className="flex-1 px-3 py-1.5 text-xs border border-[#e8ebf1] rounded-xl outline-none focus:border-[#00a1d6] font-mono bg-white" />
               <button onClick={() => { setToken(token); onLog(token ? '已保存 GitHub Token' : '已清除 GitHub Token'); }}
-                className="text-[11px] px-3 py-1.5 bg-[#0f172a] text-white rounded-lg">保存</button>
+                className="btn btn-primary btn-xs">保存</button>
             </div>
-            <p className="text-[10px] text-[#94a3b8]">
+            <p className="text-[10px] text-[#8a92a0]">
               没有 Token 时 GitHub 匿名限额为 60 次/小时，扫描仓库较多时可能触发限流。
             </p>
-            <label className="text-[10px] text-[#94a3b8] block pt-1">从 ZIP 地址安装（任意 GitHub / 直链插件包）</label>
+            <label className="text-[10px] text-[#8a92a0] block pt-1">从 ZIP 地址安装（任意 GitHub / 直链插件包）</label>
             <div className="flex gap-2">
               <input value={manualUrl} onChange={e => setManualUrl(e.target.value)} placeholder="https://…/plugin.zip"
-                className="flex-1 px-3 py-1.5 text-xs border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] bg-white" />
+                className="flex-1 px-3 py-1.5 text-xs border border-[#e8ebf1] rounded-xl outline-none focus:border-[#00a1d6] bg-white" />
               <button onClick={() => void installFromUrl()} disabled={!connected || !manualUrl || busyKey === '__url__'}
-                className="text-[11px] px-3 py-1.5 border border-[#e2e8f0] rounded-lg text-[#0f172a] disabled:opacity-40">安装</button>
+                className="btn btn-ghost btn-xs">安装</button>
             </div>
           </div>
         )}
 
         {!connected && (
-          <p className="text-[11px] text-[#d97706] bg-[#fffbeb] border border-[#fde68a] rounded-lg px-3 py-1.5">
+          <p className="text-[11px] text-[#d98a1f] bg-[#fff5e2] border border-[#f6e0b8] rounded-xl px-3 py-1.5">
             未连接设备：可以浏览市场，连上设备后才能安装。
           </p>
         )}
         {error && (
-          <div className="flex items-start gap-2 text-[11px] text-[#dc2626] bg-[#fef2f2] border border-[#fecaca] rounded-lg px-3 py-2">
+          <div className="flex items-start gap-2 text-[11px] text-[#e05a5a] bg-[#fdeeee] border border-[#f6d5d5] rounded-xl px-3 py-2">
             <span className="flex-1 break-all">{error}</span>
-            <button onClick={() => setError(null)} className="text-[#94a3b8]">✕</button>
+            <button onClick={() => setError(null)} className="text-[#8a92a0]">✕</button>
           </div>
         )}
       </div>
 
       {/* 列表 */}
       {loading && !items && (
-        <div className="card p-8 text-center text-xs text-[#94a3b8] flex items-center justify-center gap-2">
+        <div className="card p-8 text-center text-xs text-[#8a92a0] flex items-center justify-center gap-2">
           <Spinner /> 正在读取内置插件清单…
         </div>
       )}
 
       {filtered && filtered.length === 0 && !loading && (
         <div className="card p-6 space-y-3">
-          <p className="text-sm font-medium text-[#0f172a]">内置清单里暂时没有可用的插件</p>
-          <p className="text-[11px] text-[#64748b] leading-relaxed">
-            插件市场通过仓库里的 <code className="bg-[#f1f5f9] px-1 rounded">metadata.json</code> 识别插件。
+          <p className="text-sm font-medium text-[#38414f]">内置清单里暂时没有可用的插件</p>
+          <p className="text-[11px] text-[#5e6570] leading-relaxed">
+            插件市场通过仓库里的 <code className="bg-[#f0f8fc] px-1 rounded">metadata.json</code> 识别插件。
             把你的插件推送到 GitHub，并在仓库根目录（或 plugin/、src/ 子目录）放一个 metadata.json 即可：
           </p>
-          <pre className="text-[10px] bg-[#0f172a] text-[#e2e8f0] rounded-lg p-3 overflow-x-auto leading-relaxed">{`{
+          <pre className="overflow-x-auto rounded-xl bg-gradient-to-br from-[#232b37] to-[#1c232e] p-3 text-[10px] leading-relaxed text-[#d9f1fa] shadow-inner">{`{
   "id": "com.example.myplugin",
   "name": "我的插件",
   "version": "1.0.0",
@@ -203,9 +203,9 @@ export function PluginMarket({ conn, connected, onLog }: PluginMarketProps) {
   "icon": "file://userdisk/PenMods/plugins/myplugin/icon.png",
   "main_qml": "main.qml"
 }`}</pre>
-          <p className="text-[11px] text-[#94a3b8]">
-            想加插件就把它加到 <code className="bg-[#f1f5f9] px-1 rounded">app/src/lib/market.ts</code> 的
-            <code className="bg-[#f1f5f9] px-1 rounded">FEATURED_PLUGINS</code>（插件不在仓库根目录时用 <code className="bg-[#f1f5f9] px-1 rounded">owner/repo#目录</code> 指定）；
+          <p className="text-[11px] text-[#8a92a0]">
+            想加插件就把它加到 <code className="bg-[#f0f8fc] px-1 rounded">app/src/lib/market.ts</code> 的
+            <code className="bg-[#f0f8fc] px-1 rounded">FEATURED_PLUGINS</code>（插件不在仓库根目录时用 <code className="bg-[#f0f8fc] px-1 rounded">owner/repo#目录</code> 指定）；
             也可以点「设置」用 ZIP 直链安装。
           </p>
         </div>
@@ -219,7 +219,7 @@ export function PluginMarket({ conn, connected, onLog }: PluginMarketProps) {
             return (
               <div key={p.key} className="card p-3 flex flex-col gap-2">
                 <div className="flex gap-2.5 min-w-0">
-                  <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#2563eb] to-[#7c3aed] flex items-center justify-center flex-shrink-0 overflow-hidden">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#00a1d6] to-[#2bb8e2] flex items-center justify-center flex-shrink-0 overflow-hidden">
                     {p.iconUrl ? (
                       <img src={p.iconUrl} alt="" className="w-full h-full object-cover"
                         onError={e => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
@@ -229,32 +229,32 @@ export function PluginMarket({ conn, connected, onLog }: PluginMarketProps) {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="text-sm font-medium text-[#0f172a] truncate">{p.name}</span>
-                      {p.version && <span className="text-[10px] text-[#2563eb] bg-[#eff6ff] px-1 rounded flex-shrink-0">v{p.version}</span>}
+                      <span className="text-sm font-medium text-[#38414f] truncate">{p.name}</span>
+                      {p.version && <span className="text-[10px] text-[#00a1d6] bg-[#e8f6fb] px-1 rounded flex-shrink-0">v{p.version}</span>}
                       {isInstalled && (
-                        <span className="text-[10px] text-[#16a34a] bg-[#f0fdf4] px-1 rounded flex items-center gap-0.5 flex-shrink-0">
+                        <span className="text-[10px] text-[#14a173] bg-[#ebfbf4] px-1 rounded flex items-center gap-0.5 flex-shrink-0">
                           <IconCheck className="w-2.5 h-2.5" />已装
                         </span>
                       )}
                     </div>
-                    <div className="text-[10px] text-[#94a3b8] truncate">
+                    <div className="text-[10px] text-[#8a92a0] truncate">
                       {p.owner}/{p.repo} · ★{p.stars} · {fmtDate(p.updatedAt)}
                     </div>
                   </div>
                 </div>
-                <p className="text-[11px] text-[#64748b] leading-snug line-clamp-2 min-h-[2.2em]">{p.description || '（无描述）'}</p>
+                <p className="text-[11px] text-[#5e6570] leading-snug line-clamp-2 min-h-[2.2em]">{p.description || '（无描述）'}</p>
                 <div className="flex items-center gap-2 mt-auto">
                   <button onClick={() => void window.penmodsDesktop?.openExternal(`https://github.com/${p.key}`)}
-                    className="text-[10px] text-[#94a3b8] hover:text-[#2563eb]">查看仓库</button>
+                    className="text-[10px] text-[#8a92a0] hover:text-[#00a1d6]">查看仓库</button>
                   <button onClick={() => void doInstall(p)} disabled={!connected || busy}
-                    className="ml-auto text-[11px] px-3 py-1.5 rounded-lg bg-[#2563eb] text-white hover:bg-[#1d4ed8] disabled:opacity-40 flex items-center gap-1">
+                    className="btn btn-primary btn-xs ml-auto">
                     {busy ? <><Spinner className="w-3 h-3" />安装中</> : isInstalled ? '重新安装' : '安装'}
                   </button>
                 </div>
                 {busy && stage && (
                   <div className="space-y-1">
                     <div className="progress-track h-1"><div className="progress-bar" style={{ width: pct(stage) }} /></div>
-                    <div className="text-[10px] text-[#94a3b8]">{stageText(stage)}</div>
+                    <div className="text-[10px] text-[#8a92a0]">{stageText(stage)}</div>
                   </div>
                 )}
               </div>

@@ -38,6 +38,16 @@ contextBridge.exposeInMainWorld('penmodsDesktop', {
     read: (p) => invoke('penmods:bili-read', p),
     /** 从内嵌 B站 浏览器的会话里取 SESSDATA（在那里登录后就能拿到，不用手动粘贴） */
     sessionCookie: () => invoke('penmods:bili-session-cookie'),
+    /** 热门推荐流（发现页） */
+    feed: (p) => invoke('penmods:bili-feed', p),
+    /** 视频搜索（主进程做 WBI 签名） */
+    search: (p) => invoke('penmods:bili-search', p),
+    /** 相关推荐 */
+    related: (p) => invoke('penmods:bili-related', p),
+    /** 热搜词 */
+    hotwords: () => invoke('penmods:bili-hotwords'),
+    /** 原生播放流：返回回环地址（已代理 CDN 与 Range） */
+    stream: (p) => invoke('penmods:bili-stream', p),
     /** 订阅下载进度，返回退订函数 */
     onProgress: (cb) => {
       const handler = (_e, payload) => {

@@ -50,12 +50,12 @@ class FileManagerErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="bg-white border border-[#e2e8f0] rounded-xl p-8 text-center">
-          <svg className="w-12 h-12 text-[#dc2626] mx-auto mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-          <p className="text-sm font-medium text-[#dc2626] mb-2">文件管理器加载异常</p>
-          <p className="text-xs text-[#64748b] mb-4">{this.state.error?.message || '未知错误'}</p>
+        <div className="bg-white border border-[#e8ebf1] rounded-xl p-8 text-center">
+          <svg className="w-12 h-12 text-[#e05a5a] mx-auto mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <p className="text-sm font-medium text-[#e05a5a] mb-2">文件管理器加载异常</p>
+          <p className="text-xs text-[#5e6570] mb-4">{this.state.error?.message || '未知错误'}</p>
           <button onClick={() => this.setState({ hasError: false, error: null })}
-            className="text-xs px-4 py-1.5 bg-[#2563eb] text-white rounded-lg hover:bg-[#1d4ed8]">重试</button>
+            className="text-xs px-4 py-1.5 bg-[#00a1d6] text-white rounded-xl hover:bg-[#008fc0]">重试</button>
         </div>
       );
     }
@@ -109,6 +109,17 @@ const TABS_TOOLS: NavTab[] = [
   { id: 'ota', label: 'OTA 更新', icon: IconRefresh },
   { id: 'settings', label: '设置', icon: IconSettings },
 ];
+
+const TAB_DESC: Record<ToolTab, string> = {
+  penmods: '在线组件 · 手动安装包 · 一键推送到词典笔',
+  video: '发现、播放 B 站视频，下载后直接推送到词典笔',
+  plugins: '安装本地插件，或从插件市场一键获取',
+  ssh: 'ADB / SSH 终端',
+  files: '浏览、上传与下载词典笔文件',
+  'enable-ssh': '通过 USB 引导开启设备 SSH 服务',
+  ota: '拉取并安装 PenMods 运行时更新',
+  settings: 'GitHub 访问、设备连接、视频与本地数据',
+};
 
 const ALL_TABS: NavTab[] = [...TABS_MAIN, ...TABS_TOOLS];
 
@@ -619,195 +630,215 @@ function App() {
     const active = activeTab === tab.id;
     return (
       <button key={tab.id} onClick={() => goTab(tab.id)} title={tab.label}
-        className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors ${
+        className={`group relative flex w-full items-center gap-2.5 rounded-full px-2 py-1.5 text-[13px] md:px-3 ${
           active
-            ? 'bg-[#eff6ff] text-[#1d4ed8] font-medium'
-            : 'text-[#64748b] hover:bg-[#f8fafc] hover:text-[#0f172a]'
+            ? 'bg-[#ccecf7] font-semibold text-[#00a1d6]'
+            : 'font-medium text-[#5e6570] hover:bg-[#f4fbfe] hover:text-[#00a1d6]'
         }`}
       >
-        <TabIcon className="h-[18px] w-[18px] flex-shrink-0" />
+        <span className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ${
+          active
+            ? 'bg-white text-[#00a1d6] shadow-[0_2px_6px_rgba(0,161,214,0.18)]'
+            : 'bg-[#f1f3f8] text-[#6b7280] group-hover:bg-[#ccecf7] group-hover:text-[#00a1d6]'
+        }`}>
+          <TabIcon className="h-[17px] w-[17px]" />
+        </span>
         <span className="hidden truncate md:block">{tab.label}</span>
+        {active && <span className="ml-auto hidden h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[#00a1d6] md:block" />}
       </button>
     );
   };
 
+  const currentTab = ALL_TABS.find(t => t.id === activeTab) || ALL_TABS[0];
+  const connLabel = deviceStatus === 'connected'
+    ? (connMode === 'ssh' ? `SSH ${sshHost || ''}`.trim() : (deviceInfo?.model || deviceInfo?.serial || '设备已连接'))
+    : deviceStatus === 'connecting' ? '正在连接…' : '尚未连接设备';
+
   return (
-    <div className="flex min-h-screen bg-[#f8fafc]">
-      {/* 左侧边栏：品牌 + 工具导航。窗口变窄时自动收成图标条 */}
-      <aside className="sticky top-0 z-20 flex h-screen w-16 flex-shrink-0 flex-col border-r border-[#e2e8f0] bg-white md:w-56">
-        <div className="flex h-14 items-center gap-3 border-b border-[#e2e8f0] px-3 md:px-4">
+    <div className="relative flex min-h-screen">
+      {/* 左侧边栏：品牌 + 导航 + 连接状态。窗口变窄时自动收成图标条 */}
+      <aside className="sticky top-0 z-30 flex h-screen w-[68px] flex-shrink-0 flex-col border-r border-[#eef0f5] bg-white md:w-[236px]">
+        <div className="flex h-[72px] items-center gap-3 px-3.5 md:px-5">
           <div className="flex-shrink-0">
-            <svg viewBox="0 0 48 48" className="w-8 h-8">
-                <defs>
-                  <linearGradient id="hdr" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#2563eb"/>
-                    <stop offset="100%" stop-color="#7c3aed"/>
-                  </linearGradient>
-                </defs>
-                <rect width="48" height="48" rx="11" fill="url(#hdr)"/>
-                <path d="M24 11c-1.3 0-2.5.9-3 2.2L15 30c-.4 1.1 0 2.4 1 3.1l8 5.5 8-5.5c1-.7 1.4-2 1-3.1L27 13.2c-.5-1.3-1.7-2.2-3-2.2Z" fill="#fff" opacity="0.95"/>
-                <path d="M20.5 28.5c-.3 0-.5-.4-.3-.7l3.8-11c0-.1.2-.2.5-.2s.4.1.5.2l3.8 11c.2.3 0 .7-.3.7h-8Z" fill="#6366f1" opacity="0.8"/>
-                <line x1="24" y1="25" x2="24" y2="37" stroke="#fff" stroke-width="1.5" opacity="0.4"/>
-              </svg>
+            <svg viewBox="0 0 48 48" className="h-[38px] w-[38px] drop-shadow-[0_6px_12px_rgba(0,161,214,0.3)]">
+              <defs>
+                <linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#6fd0ee" />
+                  <stop offset="55%" stopColor="#19add9" />
+                  <stop offset="100%" stopColor="#14b2dd" />
+                </linearGradient>
+              </defs>
+              <rect width="48" height="48" rx="14" fill="url(#brandGrad)" />
+              <path d="M24 11.5c-1.2 0-2.3.8-2.8 2L15.4 30c-.4 1 0 2.2.9 2.8l7.2 4.9c.3.2.7.3 1 .3s.7-.1 1-.3l7.2-4.9c.9-.6 1.3-1.8.9-2.8l-5.8-16.5c-.5-1.2-1.6-2-2.8-2Z" fill="#fff" fillOpacity="0.94" />
+              <path d="M20.6 28.6c-.3 0-.5-.3-.4-.6l3.4-9.8c.05-.13.2-.22.4-.22s.35.09.4.22l3.4 9.8c.1.3-.1.6-.4.6h-6.8Z" fill="#19add9" fillOpacity="0.85" />
+              <line x1="24" y1="25.5" x2="24" y2="36" stroke="#fff" strokeWidth="1.4" strokeOpacity="0.45" />
+            </svg>
           </div>
           <div className="hidden min-w-0 md:block">
-            <h1 className="truncate text-sm font-semibold text-[#0f172a]">{BRAND.appName}</h1>
-            <p className="truncate text-[10px] text-[#94a3b8]">{BRAND.tagline}</p>
+            <h1 className="truncate text-[15px] font-semibold tracking-tight text-[#38414f]">{BRAND.appName}</h1>
+            <p className="truncate text-[11px] text-[#8a92a0]">{BRAND.tagline}</p>
           </div>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-2 py-3">
-          <div className="space-y-0.5">{TABS_MAIN.map(renderNavTab)}</div>
-          <div className="my-2 border-t border-[#e2e8f0] md:mx-1" />
-          <div className="space-y-0.5">{TABS_TOOLS.map(renderNavTab)}</div>
+        <nav className="flex-1 overflow-y-auto px-2.5 pb-3 md:px-3.5">
+          <p className="hidden px-2.5 pb-1.5 pt-1 text-[10px] font-semibold tracking-[0.16em] text-[#9aa2b0] md:block">常用功能</p>
+          <div className="space-y-1">{TABS_MAIN.map(renderNavTab)}</div>
+          <p className="hidden px-2.5 pb-1.5 pt-4 text-[10px] font-semibold tracking-[0.16em] text-[#9aa2b0] md:block">工具</p>
+          <div className="space-y-1">{TABS_TOOLS.map(renderNavTab)}</div>
         </nav>
 
-        {step !== 'idle' && (
-          <div className="border-t border-[#e2e8f0] p-2">
+        <div className="space-y-2 border-t border-[#eef0f5] p-2.5 md:p-3.5">
+          <div className="glass-soft hidden rounded-2xl px-3 py-2.5 md:block">
+            <div className="flex items-center gap-2">
+              <span className={`status-dot ${deviceStatus === 'connected' ? 'online' : deviceStatus === 'error' ? 'error' : 'offline'}`} />
+              <span className="text-[11px] font-medium text-[#4c5563]">设备连接</span>
+              <span className="ml-auto rounded-full bg-white px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#5e6570]">{connMode}</span>
+            </div>
+            <p className="mt-1.5 truncate text-[11px] text-[#8a92a0]" title={connLabel}>{connLabel}</p>
+          </div>
+          {step !== 'idle' && (
             <button onClick={handleReset} title="重置"
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs text-[#64748b] transition-colors hover:bg-[#f8fafc] hover:text-[#0f172a]">
-              <IconRefresh className="h-[18px] w-[18px] flex-shrink-0" />
-              <span className="hidden md:block">重置</span>
-            </button>
-          </div>
-        )}
-      </aside>
-
-      {/* 右侧：连接状态栏 + 页面内容 */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 border-b border-[#e2e8f0] bg-white/95 backdrop-blur">
-          <div className="flex min-h-12 flex-wrap items-center justify-end gap-2 px-4 py-2">
-            <div className="mr-auto hidden text-sm font-medium text-[#0f172a] md:block">
-              {ALL_TABS.find(t => t.id === activeTab)?.label}
-            </div>
-          {/* 连接模式切换 — 始终显示 */}
-          <div className="flex bg-[#f1f5f9] rounded-lg p-0.5 mr-2">
-            <button onClick={() => {
-              if (connMode !== 'usb' && deviceStatus === 'connected') handleDisconnect();
-              setConnMode('usb');
-            }}
-              className={`px-2.5 py-1 text-xs rounded-md transition-colors ${connMode === 'usb' ? 'bg-white shadow-sm text-[#0f172a]' : 'text-[#64748b]'}`}>
-              <svg className="w-3.5 h-3.5 inline mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="7" y="2" width="10" height="6" rx="1"/><line x1="12" y1="8" x2="12" y2="14"/><path d="M16 14H8a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1z"/><circle cx="12" cy="20" r="1"/></svg>
-              USB
-            </button>
-            <button onClick={() => {
-              if (connMode !== 'ssh' && deviceStatus === 'connected') handleDisconnect();
-              setConnMode('ssh');
-            }}
-              className={`px-2.5 py-1 text-xs rounded-md transition-colors ${connMode === 'ssh' ? 'bg-white shadow-sm text-[#0f172a]' : 'text-[#64748b]'}`}>
-              <svg className="w-3.5 h-3.5 inline mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-              SSH
-            </button>
-          </div>
-
-          {deviceStatus === 'connected' ? (
-            <>
-              <span className={`status-dot online`} />
-              <span className="text-xs text-[#64748b]">
-                {connMode === 'ssh' ? `SSH ${sshHost}` : (deviceInfo?.serial || '已连接')}
-              </span>
-              <button onClick={handleDisconnect}
-                className="text-xs px-2.5 py-1 border border-[#e2e8f0] rounded-md text-[#64748b] hover:bg-[#f8fafc]">断开</button>
-            </>
-          ) : connMode === 'ssh' ? (
-            <div className="relative">
-              <button onClick={() => setShowSshPanel(p => !p)}
-                className="text-xs px-3 py-1.5 bg-[#0f172a] text-white rounded-md hover:bg-[#1e293b] flex items-center gap-1.5 whitespace-nowrap">
-                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-                SSH 连接
-                <svg className={`w-3 h-3 transition-transform ${showSshPanel ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9"/></svg>
-              </button>
-              {showSshPanel && (
-                <div className="fixed inset-0 z-10" onClick={() => setShowSshPanel(false)} />
-              )}
-              {showSshPanel && (
-                <div className="absolute right-0 top-full mt-2 z-20 bg-white border border-[#e2e8f0] rounded-xl shadow-lg p-4 w-72">
-                  <div className="space-y-3">
-                    <div>
-                      <label className="text-[10px] text-[#94a3b8] block mb-1">主机名 (IP)</label>
-                      <input value={sshHost} onChange={e => setSshHost(e.target.value)}
-                        placeholder="192.168.x.x" autoFocus
-                        className="w-full px-3 py-2 text-sm border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] font-mono" />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="text-[10px] text-[#94a3b8] block mb-1">端口</label>
-                        <input value={sshPort} onChange={e => setSshPort(e.target.value)}
-                          className="w-full px-3 py-2 text-sm border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] font-mono" />
-                      </div>
-                      <div>
-                        <label className="text-[10px] text-[#94a3b8] block mb-1">密码</label>
-                        <div className="relative">
-                          <input value={sshPassword} onChange={e => setSshPassword(e.target.value)}
-                            type={showPassword ? 'text' : 'password'}
-                            placeholder="CherryYoudao"
-                            className="w-full px-3 py-2 text-sm border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] font-mono pr-8" />
-                          <button type="button" onClick={() => setShowPassword(v => !v)}
-                            className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[#94a3b8] hover:text-[#0f172a] p-0.5">
-                            {showPassword ? (
-                              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-                            ) : (
-                              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                    <p className="text-[10px] text-[#94a3b8]">
-                      默认用户名 <code className="bg-[#f1f5f9] px-1 rounded">root</code>
-                      <br />需先开启 SSH 运行 + 开机自启
-                    </p>
-                    {deviceStatus === 'error' && (
-                      <p className="text-[10px] text-[#dc2626] bg-[#fef2f2] px-2 py-1 rounded">{error}</p>
-                    )}
-                    {deviceStatus === 'connecting' ? (
-                      <div className="w-full py-2 text-xs bg-[#e2e8f0] text-[#64748b] rounded-lg text-center flex items-center justify-center gap-2">
-                        <svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" opacity="0.3"/><path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round"/></svg>
-                        连接中…
-                      </div>
-                    ) : (
-                      <button onClick={() => handleSshConnect()} disabled={!sshHost}
-                        className="w-full py-2 text-xs bg-[#0f172a] text-white rounded-lg hover:bg-[#1e293b] disabled:opacity-40">
-                        连接 SSH
-                      </button>
-                    )}
-                    <p className="text-[10px] text-[#94a3b8] text-center">
-                      Vite 已内置 SSH 代理，无需额外启动
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : (
-            <button onClick={handleConnect} disabled={deviceStatus === 'connecting'}
-              className="text-xs px-2.5 py-1 bg-[#2563eb] text-white rounded-md hover:bg-[#1d4ed8] disabled:opacity-50">
-              {deviceStatus === 'connecting' ? '连接中…' : 'USB 连接'}
+              className="flex w-full items-center justify-center gap-2 rounded-xl px-2 py-2 text-xs text-[#5e6570] transition-colors hover:bg-[#f3fafd] hover:text-[#38414f] md:justify-start md:px-2.5">
+              <IconRefresh className="h-[16px] w-[16px] flex-shrink-0" />
+              <span className="hidden md:block">重置安装状态</span>
             </button>
           )}
-          </div>
-      {/* 连接错误提示 — 独立一行，不挤压标签 */}
-      {error && deviceStatus === 'error' && (
-        <div className="px-4 pb-2">
-          <div className="flex items-center gap-2 text-[10px] text-[#dc2626] bg-[#fef2f2] border border-[#fecaca] rounded-lg px-3 py-1.5">
-            <span>⚠</span>
-            <span className="flex-1">{error}</span>
-            <button onClick={() => setError(null)} className="text-[#94a3b8] hover:text-[#64748b] flex-shrink-0">✕</button>
-          </div>
         </div>
-      )}
+      </aside>
+
+      {/* 右侧：顶栏 + 页面内容 */}
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 border-b border-[#eef0f5] bg-white/95 backdrop-blur-xl">
+          <div className="flex min-h-[64px] flex-wrap items-center gap-2 px-5 py-2.5 md:px-8">
+            <div className="mr-auto min-w-0">
+              <h2 className="truncate text-[15px] font-semibold tracking-tight text-[#38414f]">{currentTab.label}</h2>
+              <p className="hidden truncate text-[11px] text-[#8a92a0] sm:block">{TAB_DESC[activeTab]}</p>
+            </div>
+
+            {/* 连接模式切换 — 始终显示 */}
+            <div className="segmented mr-1">
+              <button onClick={() => {
+                if (connMode !== 'usb' && deviceStatus === 'connected') handleDisconnect();
+                setConnMode('usb');
+              }} className={connMode === 'usb' ? 'active' : ''}>
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="7" y="2" width="10" height="6" rx="1.5"/><line x1="12" y1="8" x2="12" y2="14"/><path d="M16 14H8a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1z"/><circle cx="12" cy="20" r="1"/></svg>
+                USB
+              </button>
+              <button onClick={() => {
+                if (connMode !== 'ssh' && deviceStatus === 'connected') handleDisconnect();
+                setConnMode('ssh');
+              }} className={connMode === 'ssh' ? 'active' : ''}>
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2" strokeLinecap="round"/></svg>
+                SSH
+              </button>
+            </div>
+
+            {deviceStatus === 'connected' ? (
+              <div className="flex items-center gap-1.5 rounded-full border border-[#e8ebf1] bg-white py-1 pl-3 pr-1 shadow-sm backdrop-blur">
+                <span className="status-dot online" />
+                <span className="max-w-[11rem] truncate text-xs text-[#4c5563]">
+                  {connMode === 'ssh' ? `SSH ${sshHost}` : (deviceInfo?.serial || '已连接')}
+                </span>
+                <button onClick={handleDisconnect}
+                  className="rounded-full px-2.5 py-1 text-[11px] text-[#5e6570] transition-colors hover:bg-[#f0f8fc] hover:text-[#38414f]">断开</button>
+              </div>
+            ) : connMode === 'ssh' ? (
+              <div className="relative">
+                <button onClick={() => setShowSshPanel(p => !p)}
+                  className="btn btn-primary btn-sm">
+                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2" strokeLinecap="round"/></svg>
+                  SSH 连接
+                  <svg className={`h-3 w-3 transition-transform ${showSshPanel ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                {showSshPanel && (
+                  <div className="fixed inset-0 z-10" onClick={() => setShowSshPanel(false)} />
+                )}
+                {showSshPanel && (
+                  <div className="glass-strong absolute right-0 top-full z-30 mt-2.5 w-[300px] rounded-2xl p-4">
+                    <div className="space-y-3">
+                      <div>
+                        <label className="mb-1 block text-[10px] font-medium tracking-wide text-[#8a92a0]">主机名 (IP)</label>
+                        <input value={sshHost} onChange={e => setSshHost(e.target.value)}
+                          placeholder="192.168.x.x" autoFocus
+                          className="w-full px-3 py-2 font-mono text-sm" />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="mb-1 block text-[10px] font-medium tracking-wide text-[#8a92a0]">端口</label>
+                          <input value={sshPort} onChange={e => setSshPort(e.target.value)}
+                            className="w-full px-3 py-2 font-mono text-sm" />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[10px] font-medium tracking-wide text-[#8a92a0]">密码</label>
+                          <div className="relative">
+                            <input value={sshPassword} onChange={e => setSshPassword(e.target.value)}
+                              type={showPassword ? 'text' : 'password'}
+                              placeholder="CherryYoudao"
+                              className="w-full px-3 py-2 pr-8 font-mono text-sm" />
+                            <button type="button" onClick={() => setShowPassword(v => !v)}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-[#8a92a0] hover:text-[#38414f]">
+                              {showPassword ? (
+                                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 3l18 18M10.6 10.7a2 2 0 0 0 2.8 2.8M9.9 5.1A9.8 9.8 0 0 1 12 5c7 0 11 7 11 7a18 18 0 0 1-3.2 4.2M6.1 6.2A18 18 0 0 0 1 12s4 7 11 7c1.5 0 3-.3 4.3-.9"/></svg>
+                              ) : (
+                                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                      <p className="text-[10px] leading-relaxed text-[#8a92a0]">
+                        默认用户名 <code className="rounded bg-white px-1 py-0.5 font-mono text-[#4c5563]">root</code>，需先在设备上开启 SSH 与开机自启
+                      </p>
+                      {deviceStatus === 'error' && (
+                        <p className="rounded-xl border border-[#f6d5d5] bg-[#fdeeee] px-2.5 py-1.5 text-[10px] text-[#cf4a4a]">{error}</p>
+                      )}
+                      {deviceStatus === 'connecting' ? (
+                        <div className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#e8f6fb] py-2.5 text-xs text-[#5e6570]">
+                          <svg className="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round"/></svg>
+                          连接中…
+                        </div>
+                      ) : (
+                        <button onClick={() => handleSshConnect()} disabled={!sshHost}
+                          className="btn btn-primary w-full py-2.5 text-xs">
+                          连接 SSH
+                        </button>
+                      )}
+                      <p className="text-center text-[10px] text-[#9aa2b0]">已内置 SSH 代理，无需额外启动</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button onClick={handleConnect} disabled={deviceStatus === 'connecting'}
+                className="btn btn-primary btn-sm">
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"><rect x="7" y="2" width="10" height="6" rx="1.5"/><line x1="12" y1="8" x2="12" y2="14"/><path d="M16 14H8a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1z"/><circle cx="12" cy="20" r="1"/></svg>
+                {deviceStatus === 'connecting' ? '连接中…' : 'USB 连接'}
+              </button>
+            )}
+          </div>
+          {/* 连接错误提示 — 独立一行，不挤压标签 */}
+          {error && deviceStatus === 'error' && (
+            <div className="px-5 pb-2.5 md:px-8">
+              <div className="flex items-center gap-2 rounded-xl border border-[#f6d5d5] bg-[#fdeeee] px-3 py-1.5 text-[11px] text-[#cf4a4a]">
+                <span>⚠</span>
+                <span className="flex-1">{error}</span>
+                <button onClick={() => setError(null)} className="flex-shrink-0 text-[#8a92a0] hover:text-[#5e6570]">✕</button>
+              </div>
+            </div>
+          )}
         </header>
 
-        <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-8">
+        <main className={`mx-auto w-full flex-1 px-5 py-6 md:px-8 md:py-7 ${activeTab === 'video' ? 'max-w-[1200px]' : 'max-w-3xl'}`}>
 
         <KeptTab tab="penmods" active={activeTab === 'penmods'} mounted={mountedTabs}>
         <>
         {/* PenMods 安装仅支持 USB */}
         {connMode === 'ssh' && (
-          <div className="flex items-center gap-2 text-xs text-[#d97706] bg-[#fffbeb] border border-[#fde68a] rounded-lg px-4 py-3">
+          <div className="flex items-center gap-2 text-xs text-[#d98a1f] bg-[#fff5e2] border border-[#f6e0b8] rounded-xl px-4 py-3">
             <span>⚠</span>
             <span className="flex-1">PenMods 安装/卸载/快速更新仅支持 <b>USB</b> 模式。请切换顶部连接为 USB。</span>
             <button onClick={() => setConnMode('usb')}
-              className="px-2.5 py-1 bg-[#0f172a] text-white rounded-md hover:bg-[#1e293b] flex-shrink-0">切到 USB</button>
+              className="btn btn-primary btn-xs flex-shrink-0">切到 USB</button>
           </div>
         )}
         {/* ===== 步骤指示器 ===== */}
@@ -827,13 +858,13 @@ function App() {
               (s.id === 'install' && (step === 'done' || step === 'error'));
             return (
               <div key={s.id} className="flex items-center gap-0 flex-1">
-                <div className={`flex items-center gap-2 ${isDone ? 'text-[#059669]' : isActive ? 'text-[#2563eb]' : 'text-[#94a3b8]'}`}>
+                <div className={`flex items-center gap-2 ${isDone ? 'text-[#0e9f7a]' : isActive ? 'text-[#00a1d6]' : 'text-[#8a92a0]'}`}>
                   <div className={`step-dot ${isDone ? 'done' : isActive ? 'active' : 'pending'}`}>
                     {isDone ? <IconCheck className="w-4 h-4" /> : <s.icon className="w-4 h-4" />}
                   </div>
                   <span className="text-xs font-medium hidden sm:inline">{s.label}</span>
                 </div>
-                {i < 2 && <div className="flex-1 h-px bg-[#e2e8f0] mx-3 mt-0.5" />}
+                {i < 2 && <div className="mx-3 mt-0.5 h-px flex-1 bg-[#e8ebf1]" />}
               </div>
             );
           })}
@@ -842,8 +873,8 @@ function App() {
         {/* ===== ADB 开启指南 ===== */}
         {step === 'idle' && (
           <details className="card !p-3 group">
-            <summary className="text-xs font-medium text-[#64748b] cursor-pointer select-none flex items-center gap-2">
-              <svg className="w-3.5 h-3.5 text-[#94a3b8] group-open:rotate-90 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6"/></svg>
+            <summary className="text-xs font-medium text-[#5e6570] cursor-pointer select-none flex items-center gap-2">
+              <svg className="w-3.5 h-3.5 text-[#8a92a0] group-open:rotate-90 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6"/></svg>
               如何开启词典笔 ADB 调试？
             </summary>
             <div className="mt-3 space-y-3 pl-5">
@@ -854,10 +885,10 @@ function App() {
                 ['确认开启', '看到"ADB 已开启"提示即表示操作成功'],
               ].map(([title, desc], i) => (
                 <div key={i} className="flex gap-3">
-                  <span className="flex-shrink-0 w-6 h-6 bg-[#2563eb] text-white rounded-full flex items-center justify-center text-[11px] font-bold">{i + 1}</span>
+                  <span className="flex-shrink-0 w-6 h-6 bg-[#00a1d6] text-white rounded-full flex items-center justify-center text-[11px] font-bold">{i + 1}</span>
                   <div>
-                    <div className="text-sm font-medium text-[#0f172a]">{title}</div>
-                    <div className="text-xs text-[#64748b] mt-0.5">{desc}</div>
+                    <div className="text-sm font-medium text-[#38414f]">{title}</div>
+                    <div className="text-xs text-[#5e6570] mt-0.5">{desc}</div>
                   </div>
                 </div>
               ))}
@@ -868,23 +899,23 @@ function App() {
         {/* ===== 1. 安装包：在线组件 + 手动拖入 ===== */}
         <section className="card">
           <div className="flex items-center gap-2 mb-4">
-            <IconPackage className="w-4 h-4 text-[#64748b]" />
-            <h2 className="text-sm font-semibold text-[#0f172a]">安装包</h2>
-            {release?.tag && <span className="text-xs text-[#94a3b8]">{release.tag}</span>}
+            <IconPackage className="w-4 h-4 text-[#5e6570]" />
+            <h2 className="text-[14px] font-semibold tracking-tight text-[#38414f]">安装包</h2>
+            {release?.tag && <span className="text-xs text-[#8a92a0]">{release.tag}</span>}
             <button
               onClick={() => void loadCatalog()}
               disabled={catalogLoading}
-              className="ml-auto text-xs text-[#2563eb] hover:underline disabled:opacity-40 flex items-center gap-1"
+              className="ml-auto text-xs text-[#00a1d6] hover:underline disabled:opacity-40 flex items-center gap-1"
             >
               <IconRefresh className={`w-3.5 h-3.5 ${catalogLoading ? 'animate-spin' : ''}`} />
               {catalogLoading ? '获取中…' : '刷新'}
             </button>
           </div>
 
-          <p className="text-xs text-[#64748b] mb-3">
+          <p className="text-xs text-[#5e6570] mb-3">
             组件取自
             <a
-              className="text-[#2563eb] hover:underline mx-1"
+              className="text-[#00a1d6] hover:underline mx-1"
               href="https://github.com/Lyrecoul/PenMods/releases"
               target="_blank"
               rel="noreferrer"
@@ -895,7 +926,7 @@ function App() {
           </p>
 
           {catalogError && (
-            <div className="mb-3 text-xs text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-lg px-3 py-2">
+            <div className="mb-3 text-xs text-[#cf4a4a] bg-[#fdeeee] border border-[#f6d5d5] rounded-xl px-3 py-2">
               读取组件清单失败：{friendlyFetchError(catalogError)}
             </div>
           )}
@@ -907,8 +938,8 @@ function App() {
                 <label
                   key={comp.id}
                   onClick={() => toggleComp(comp.id)}
-                  className={`flex items-start gap-3 p-3 rounded-lg border transition-colors ${
-                    checked ? 'border-[#bfdbfe] bg-[#eff6ff]' : 'border-[#e2e8f0] bg-[#f8fafc]'
+                  className={`flex items-start gap-3 p-3 rounded-2xl border transition-all ${
+                    checked ? 'border-[#bfe6f5] bg-gradient-to-r from-[#eaf7fc] to-white/70 shadow-[0_8px_20px_-14px_rgba(0,161,214,0.55)]' : 'border-[#eef0f5] bg-[#f7f8fb] hover:bg-[#f3fafd]'
                   } ${comp.required ? 'cursor-default' : 'cursor-pointer'}`}
                 >
                   <input
@@ -916,35 +947,35 @@ function App() {
                     checked={checked}
                     readOnly
                     disabled={comp.required}
-                    className="mt-0.5 accent-[#2563eb]"
+                    className="mt-0.5 accent-[#00a1d6]"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-medium text-[#0f172a]">{comp.name}</span>
-                      <span className="text-xs text-[#94a3b8]">v{comp.version}</span>
-                      <span className="text-xs text-[#94a3b8]">{formatSize(comp.size)}</span>
-                      {comp.required && <span className="text-xs text-[#94a3b8]">必选</span>}
+                      <span className="text-sm font-medium text-[#38414f]">{comp.name}</span>
+                      <span className="text-xs text-[#8a92a0]">v{comp.version}</span>
+                      <span className="text-xs text-[#8a92a0]">{formatSize(comp.size)}</span>
+                      {comp.required && <span className="text-xs text-[#8a92a0]">必选</span>}
                     </div>
-                    <p className="text-xs text-[#64748b] mt-0.5">{comp.description}</p>
+                    <p className="text-xs text-[#5e6570] mt-0.5">{comp.description}</p>
                   </div>
                 </label>
               );
             })}
             {!catalog.length && !catalogLoading && !catalogError && (
-              <p className="text-xs text-[#94a3b8]">没有可安装的组件。</p>
+              <p className="text-xs text-[#8a92a0]">没有可安装的组件。</p>
             )}
           </div>
 
           {/* 手动安装：拖入自己的文件 */}
-          <div className="mt-4 pt-4 border-t border-[#e2e8f0]">
+          <div className="mt-4 pt-4 border-t border-[#e8ebf1]">
             <div className="flex items-center gap-2 mb-2">
-              <IconUpload className="w-3.5 h-3.5 text-[#64748b]" />
-              <span className="text-xs font-medium text-[#64748b]">手动安装</span>
-              <span className="text-[10px] text-[#94a3b8]">把文件拖进来，或点这里选择</span>
+              <IconUpload className="w-3.5 h-3.5 text-[#5e6570]" />
+              <span className="text-xs font-medium text-[#5e6570]">手动安装</span>
+              <span className="text-[10px] text-[#8a92a0]">把文件拖进来，或点这里选择</span>
               {manual && (
                 <button
                   onClick={(e) => { e.stopPropagation(); setManual(null); setManualError(null); }}
-                  className="ml-auto text-xs text-[#64748b] hover:text-[#0f172a]"
+                  className="ml-auto text-xs text-[#5e6570] hover:text-[#38414f]"
                 >
                   清除
                 </button>
@@ -956,28 +987,28 @@ function App() {
               onDragLeave={() => setDragging(false)}
               onDrop={handleDrop}
               onClick={() => document.getElementById('manual-input')?.click()}
-              className={`rounded-lg border-2 border-dashed px-4 py-5 text-center cursor-pointer transition-colors ${
+              className={`rounded-2xl border-2 border-dashed px-4 py-5 text-center cursor-pointer transition-all ${
                 dragging
-                  ? 'border-[#2563eb] bg-[#eff6ff]'
+                  ? 'border-[#00a1d6] bg-[#e8f6fb] shadow-[0_10px_24px_-16px_rgba(0,161,214,0.6)]'
                   : manual
-                    ? 'border-[#86efac] bg-[#f0fdf4]'
-                    : 'border-[#e2e8f0] bg-[#f8fafc] hover:border-[#94a3b8]'
+                    ? 'border-[#8fe0c6] bg-[#ebfbf4]'
+                    : 'border-[#e8ebf1] bg-[#f7f8fb] hover:border-[#7fd0ea] hover:bg-[#f3fafd]'
               }`}
             >
               <input id="manual-input" type="file" accept=".zip,.so" className="hidden" onChange={handlePickManual} />
               {manual ? (
                 <div>
-                  <IconCheck className="w-7 h-7 text-[#059669] mx-auto mb-1.5" />
-                  <p className="text-sm font-medium text-[#0f172a]">{manual.fileName}</p>
-                  <p className="text-xs text-[#64748b] mt-0.5">{manualKindText(manual)}</p>
+                  <IconCheck className="w-7 h-7 text-[#0e9f7a] mx-auto mb-1.5" />
+                  <p className="text-sm font-medium text-[#38414f]">{manual.fileName}</p>
+                  <p className="text-xs text-[#5e6570] mt-0.5">{manualKindText(manual)}</p>
                 </div>
               ) : (
                 <div>
-                  <IconUpload className="w-7 h-7 text-[#94a3b8] mx-auto mb-1.5" />
-                  <p className="text-sm text-[#64748b]">
+                  <IconUpload className="w-7 h-7 text-[#8a92a0] mx-auto mb-1.5" />
+                  <p className="text-sm text-[#5e6570]">
                     {dragging ? '松手即可识别' : '拖入 PenMods 安装包 / 组件包 / 动态库'}
                   </p>
-                  <p className="text-[11px] text-[#94a3b8] mt-1">
+                  <p className="text-[11px] text-[#8a92a0] mt-1">
                     支持 update_vX.zip、components 里的组件 zip、含 patch.sh 的老式包、libPenMods.so
                   </p>
                 </div>
@@ -985,52 +1016,52 @@ function App() {
             </div>
 
             {manualError && (
-              <div className="mt-2 text-xs text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-lg px-3 py-2">
+              <div className="mt-2 text-xs text-[#cf4a4a] bg-[#fdeeee] border border-[#f6d5d5] rounded-xl px-3 py-2">
                 {manualError}
               </div>
             )}
           </div>
 
           {/* 快速更新 libPenMods.so */}
-          <div className="mt-4 pt-4 border-t border-[#e2e8f0]">
+          <div className="mt-4 pt-4 border-t border-[#e8ebf1]">
             <div className="flex items-center gap-2 mb-2">
-              <IconUpload className="w-3.5 h-3.5 text-[#64748b]" />
-              <span className="text-xs font-medium text-[#64748b]">快速更新</span>
-              <span className="text-[10px] text-[#94a3b8]">仅推送 libPenMods.so，不需完整安装</span>
+              <IconUpload className="w-3.5 h-3.5 text-[#5e6570]" />
+              <span className="text-xs font-medium text-[#5e6570]">快速更新</span>
+              <span className="text-[10px] text-[#8a92a0]">仅推送 libPenMods.so，不需完整安装</span>
             </div>
             <div className="flex gap-2">
-              <label className={`flex-1 flex items-center gap-2 px-3 py-2.5 border border-dashed border-[#e2e8f0] rounded-lg text-sm text-[#64748b] ${connMode === 'ssh' ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer hover:border-[#2563eb]'}`}>
+              <label className={`flex flex-1 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#e8ebf1] bg-[#f7f8fb] px-3 py-2.5 text-sm text-[#5e6570] transition-colors hover:border-[#00a1d6] hover:bg-[#f3fafd] ${connMode === 'ssh' ? 'cursor-not-allowed opacity-40' : ''}`}>
                 <input type="file" accept=".so" className="hidden" onChange={handleSoUpload} disabled={connMode === 'ssh'} />
-                {updateSo ? <span className="text-[#059669]">{updateSoName}</span> : <span>选择 libPenMods.so</span>}
+                {updateSo ? <span className="text-[#0e9f7a]">{updateSoName}</span> : <span>选择 libPenMods.so</span>}
               </label>
               {updateSo && (
                 <button onClick={() => { setUpdateSo(null); setUpdateSoName(''); }}
-                  className="px-3 py-2.5 text-xs text-[#64748b] border border-[#e2e8f0] rounded-lg hover:bg-[#f8fafc]">清除</button>
+                  className="px-3 py-2.5 text-xs text-[#5e6570] border border-[#e8ebf1] rounded-xl hover:bg-[#f6f7fb]">清除</button>
               )}
             </div>
-            <p className="text-xs text-[#64748b] mt-1.5">选择文件后自动推送，无需其他操作</p>
+            <p className="text-xs text-[#5e6570] mt-1.5">选择文件后自动推送，无需其他操作</p>
           </div>
         </section>
 
         {/* ===== 3. 安装 ===== */}
         <section className="card">
           <div className="flex items-center gap-2 mb-4">
-            <IconZap className="w-4 h-4 text-[#64748b]" />
-            <h2 className="text-sm font-semibold text-[#0f172a]">安装</h2>
+            <IconZap className="w-4 h-4 text-[#5e6570]" />
+            <h2 className="text-[14px] font-semibold tracking-tight text-[#38414f]">安装</h2>
           </div>
 
           {/* 安装选项 */}
           <div className="space-y-2 mb-5">
-            <label className="flex items-center gap-3 p-3 bg-[#f8fafc] rounded-lg cursor-pointer"
+            <label className="flex items-center gap-3 p-3 bg-[#f6f7fb] rounded-xl cursor-pointer"
               onClick={() => setSelectedCert(!selectedCert)}>
-              <input type="checkbox" checked={selectedCert} readOnly className="accent-[#2563eb]" />
+              <input type="checkbox" checked={selectedCert} readOnly className="accent-[#00a1d6]" />
               <div>
-                <span className="text-sm font-medium text-[#0f172a]">SSL 证书</span>
-                <span className="text-xs text-[#94a3b8] ml-2">首次安装时选上</span>
-                <p className="text-xs text-[#64748b]">用于 AI 助手等联网功能；已装过 PenMods 的设备可跳过</p>
+                <span className="text-sm font-medium text-[#38414f]">SSL 证书</span>
+                <span className="text-xs text-[#8a92a0] ml-2">首次安装时选上</span>
+                <p className="text-xs text-[#5e6570]">用于 AI 助手等联网功能；已装过 PenMods 的设备可跳过</p>
               </div>
             </label>
-            <p className="text-xs text-[#64748b] px-1">
+            <p className="text-xs text-[#5e6570] px-1">
               {manual
                 ? `将按手动文件安装：${manualKindText(manual)}`
                 : `组件：${catalog.filter(c => selectedComps.has(c.id)).map(c => `${c.name} v${c.version}`).join('、') || '（未选择）'}`}
@@ -1041,16 +1072,12 @@ function App() {
           {step === 'idle' && (
             <div className="flex gap-3">
               <button onClick={handleInstall} disabled={deviceStatus !== 'connected' || connMode === 'ssh'}
-                className="flex-1 py-2.5 bg-[#0f172a] text-white rounded-lg text-sm font-medium
-                  hover:bg-[#1e293b] disabled:opacity-40 disabled:cursor-not-allowed
-                  transition-colors flex items-center justify-center gap-2">
+                className="btn btn-primary flex-1 py-3 text-sm">
                 <IconZap className="w-4 h-4" />
                 开始安装
               </button>
               <button onClick={handleUninstall} disabled={deviceStatus !== 'connected' || connMode === 'ssh'}
-                className="px-4 py-2.5 border border-[#dc2626] text-[#dc2626] rounded-lg text-sm font-medium
-                  hover:bg-[#fef2f2] disabled:opacity-40 disabled:cursor-not-allowed
-                  transition-colors flex items-center justify-center gap-2">
+                className="btn btn-danger px-5 py-3 text-sm">
                 <IconX className="w-4 h-4" />
                 卸载
               </button>
@@ -1062,10 +1089,10 @@ function App() {
         {notice && (
           <section className={`card flex items-start gap-3 text-sm border ${
             notice.kind === 'error'
-              ? 'border-[#dc2626] bg-[#fef2f2] text-[#b91c1c]'
+              ? 'border-[#e05a5a] bg-[#fdeeee] text-[#cf4a4a]'
               : notice.kind === 'success'
-                ? 'border-[#16a34a] bg-[#f0fdf4] text-[#15803d]'
-                : 'border-[#e2e8f0] text-[#334155]'
+                ? 'border-[#14a173] bg-[#ebfbf4] text-[#0d8a68]'
+                : 'border-[#e8ebf1] text-[#4b5565]'
           }`}>
             <span className="flex-1">{notice.text}</span>
             <button onClick={() => setNotice(null)} className="text-xs opacity-60 hover:opacity-100">关闭</button>
@@ -1077,7 +1104,7 @@ function App() {
           <section className="card !p-0 overflow-hidden">
             {/* 进度条 */}
             <div className="px-5 pt-4 pb-2">
-              <div className="flex justify-between text-xs text-[#64748b] mb-1.5">
+              <div className="flex justify-between text-xs text-[#5e6570] mb-1.5">
                 <span>
                   {step === 'installing' && (progress < 50 ? '推送文件中…' : progress < 90 ? '执行安装脚本…' : '即将重启…')}
                   {step === 'done' && '安装完成'}
@@ -1092,13 +1119,13 @@ function App() {
             </div>
 
             {/* 终端日志 */}
-            <div className="border-t border-[#e2e8f0]">
-              <div className="flex items-center gap-1.5 px-5 py-2 bg-[#f8fafc] border-b border-[#e2e8f0]">
-                <IconTerminal className="w-3.5 h-3.5 text-[#94a3b8]" />
-                <span className="text-xs text-[#94a3b8]">输出日志</span>
+            <div className="border-t border-[#e8ebf1]">
+              <div className="flex items-center gap-1.5 px-5 py-2 bg-[#f6f7fb] border-b border-[#e8ebf1]">
+                <IconTerminal className="w-3.5 h-3.5 text-[#8a92a0]" />
+                <span className="text-xs text-[#8a92a0]">输出日志</span>
               </div>
               <div ref={logRef} className="terminal max-h-[300px]" style={{ maxHeight: '300px' }}>
-                <div className="text-[#64748b] text-[10px] mb-2">{BRAND.appName} — {new Date().toLocaleString()}</div>
+                <div className="text-[#5e6570] text-[10px] mb-2">{BRAND.appName} — {new Date().toLocaleString()}</div>
                 {log.map((line, i) => {
                   let style = 'info';
                   if (line.includes('[success]') || line.includes('✓')) style = 'success';
@@ -1106,7 +1133,7 @@ function App() {
                   else if (line.includes('$ ')) style = 'prompt';
                   return (
                     <div key={i} className={`whitespace-pre-wrap break-all ${style}`}>
-                      <span className="text-[#475569] mr-2">{'>'}</span>
+                      <span className="text-[#57616f] mr-2">{'>'}</span>
                       {line.replace(/^\[\w+\]\s*/, '')}
                     </div>
                   );
@@ -1116,22 +1143,22 @@ function App() {
 
             {/* 完成状态 */}
             {step === 'done' && (
-              <div className="px-5 py-4 bg-[#ecfdf5] border-t border-[#a7f3d0]">
-                <p className="text-sm font-medium text-[#059669]">安装完成</p>
-                <p className="text-xs text-[#047857] mt-1">设备正在重启。如果屏幕不可用，长按电源键关机重启即可。</p>
+              <div className="px-5 py-4 bg-[#e6fbf3] border-t border-[#b3ecd9]">
+                <p className="text-sm font-medium text-[#0e9f7a]">安装完成</p>
+                <p className="text-xs text-[#0b7a5d] mt-1">设备正在重启。如果屏幕不可用，长按电源键关机重启即可。</p>
                 <button onClick={handleReset}
-                  className="mt-3 text-xs px-4 py-1.5 bg-[#059669] text-white rounded-lg hover:bg-[#047857]">
+                  className="mt-3 text-xs px-4 py-1.5 bg-[#0e9f7a] text-white rounded-xl hover:bg-[#0b7a5d]">
                   返回首页
                 </button>
               </div>
             )}
 
             {step === 'error' && (
-              <div className="px-5 py-4 bg-[#fef2f2] border-t border-[#fecaca]">
-                <p className="text-sm font-medium text-[#dc2626]">安装失败</p>
-                <p className="text-xs text-[#b91c1c] mt-1">{error}</p>
+              <div className="px-5 py-4 bg-[#fdeeee] border-t border-[#f6d5d5]">
+                <p className="text-sm font-medium text-[#e05a5a]">安装失败</p>
+                <p className="text-xs text-[#cf4a4a] mt-1">{error}</p>
                 <button onClick={handleReset}
-                  className="mt-3 text-xs px-4 py-1.5 bg-[#dc2626] text-white rounded-lg hover:bg-[#b91c1c]">
+                  className="mt-3 text-xs px-4 py-1.5 bg-[#e05a5a] text-white rounded-xl hover:bg-[#cf4a4a]">
                   返回重试
                 </button>
               </div>
@@ -1213,18 +1240,18 @@ function App() {
             {/* 日志 */}
             {log.length > 0 && (
               <div className="card !p-0 overflow-hidden">
-                <div className="flex items-center gap-1.5 px-4 py-2 bg-[#f8fafc] border-b border-[#e2e8f0] cursor-pointer select-none" onClick={() => setLogCollapsed(!logCollapsed)}>
-                  <svg className={`w-3 h-3 text-[#94a3b8] transition-transform ${logCollapsed ? '' : 'rotate-90'}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6"/></svg>
-                  <span className="text-xs text-[#94a3b8]">操作日志</span>
-                  <span className="text-[10px] text-[#cbd5e1] ml-1">({log.length} 条)</span>
-                  <button onClick={e => { e.stopPropagation(); setLog([]); }} className="ml-auto text-xs text-[#94a3b8] hover:text-[#64748b]">清空</button>
+                <div className="flex items-center gap-1.5 px-4 py-2 bg-[#f6f7fb] border-b border-[#e8ebf1] cursor-pointer select-none" onClick={() => setLogCollapsed(!logCollapsed)}>
+                  <svg className={`w-3 h-3 text-[#8a92a0] transition-transform ${logCollapsed ? '' : 'rotate-90'}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6"/></svg>
+                  <span className="text-xs text-[#8a92a0]">操作日志</span>
+                  <span className="text-[10px] text-[#b4bbc7] ml-1">({log.length} 条)</span>
+                  <button onClick={e => { e.stopPropagation(); setLog([]); }} className="ml-auto text-xs text-[#8a92a0] hover:text-[#5e6570]">清空</button>
                 </div>
                 {!logCollapsed && (
                   <div className="terminal max-h-[160px]" ref={logRef}>
-                    <div className="text-[#64748b] text-[10px] mb-1">File Manager</div>
+                    <div className="text-[#5e6570] text-[10px] mb-1">File Manager</div>
                     {log.map((line, i) => (
                       <div key={i} className="whitespace-pre-wrap break-all text-[#38bdf8]">
-                        <span className="text-[#475569] mr-2">{'>'}</span>
+                        <span className="text-[#57616f] mr-2">{'>'}</span>
                         {line.replace(/^\[\w+\]\s*/, '')}
                       </div>
                     ))}
@@ -1243,32 +1270,32 @@ function App() {
         />
       )}
 
-      <footer className="text-center py-6 px-6 text-xs text-[#94a3b8]">
+      <footer className="mt-auto px-6 py-5 text-center text-[11px] text-[#8a92a0]">
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           <a href={BRAND.repo} target="_blank" rel="noopener"
-            className="hover:text-[#64748b] transition-colors flex items-center gap-1">
+            className="hover:text-[#5e6570] transition-colors flex items-center gap-1">
             <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
             {BRAND.author}/PenModsInstaller-Desktop
           </a>
-          <span className="text-[#cbd5e1]">·</span>
-          <a href={BRAND.site} target="_blank" rel="noopener" className="hover:text-[#64748b] transition-colors">
+          <span className="text-[#b4bbc7]">·</span>
+          <a href={BRAND.site} target="_blank" rel="noopener" className="hover:text-[#5e6570] transition-colors">
             在线版
           </a>
-          <span className="text-[#cbd5e1]">·</span>
-          <a href={BRAND.webRepo} target="_blank" rel="noopener" className="hover:text-[#64748b] transition-colors">
+          <span className="text-[#b4bbc7]">·</span>
+          <a href={BRAND.webRepo} target="_blank" rel="noopener" className="hover:text-[#5e6570] transition-colors">
             网页版源码
           </a>
-          <span className="text-[#cbd5e1]">·</span>
+          <span className="text-[#b4bbc7]">·</span>
           <a href={BRAND.upstream} target="_blank" rel="noopener"
-            className="hover:text-[#64748b] transition-colors flex items-center gap-1">
+            className="hover:text-[#5e6570] transition-colors flex items-center gap-1">
             原项目 PenUniverse/PenMods
           </a>
-          <span className="text-[#cbd5e1]">·</span>
-          <a href={BRAND.licenseUrl} target="_blank" rel="noopener" className="hover:text-[#64748b] transition-colors"
+          <span className="text-[#b4bbc7]">·</span>
+          <a href={BRAND.licenseUrl} target="_blank" rel="noopener" className="hover:text-[#5e6570] transition-colors"
             title="本项目基于 GPL-3.0 开源，修改后分发需同样开源">
             {BRAND.license}
           </a>
-          <span className="text-[#cbd5e1]">·</span>
+          <span className="text-[#b4bbc7]">·</span>
           <span>©{BRAND.year} {BRAND.author}</span>
         </div>
       </footer>

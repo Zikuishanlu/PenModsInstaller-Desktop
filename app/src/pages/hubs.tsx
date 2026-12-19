@@ -20,12 +20,10 @@ function Segmented<T extends string>({
   options: { id: T; label: string }[];
 }) {
   return (
-    <div className="inline-flex rounded-lg bg-[#f1f5f9] p-0.5">
+    <div className="segmented">
       {options.map(o => (
         <button key={o.id} onClick={() => onChange(o.id)}
-          className={`px-3 py-1.5 text-xs rounded-md transition-colors ${
-            value === o.id ? 'bg-white text-[#0f172a] shadow-sm font-medium' : 'text-[#64748b] hover:text-[#0f172a]'
-          }`}>
+          className={value === o.id ? 'active' : ''}>
           {o.label}
         </button>
       ))}

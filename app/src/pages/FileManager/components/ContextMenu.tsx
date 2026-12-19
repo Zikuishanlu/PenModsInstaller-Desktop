@@ -38,7 +38,7 @@ export const ContextMenu = React.forwardRef<HTMLDivElement, ContextMenuProps>(
     }, [onClose]);
 
     const item = (iconType: string, label: string, onClick: () => void, color?: string) => (
-      <button onClick={onClick} className={`w-full text-left px-3 py-1.5 text-xs hover:bg-[#f1f5f9] flex items-center gap-2.5 ${color || 'text-[#0f172a]'}`}>
+      <button onClick={onClick} className={`w-full text-left px-3 py-1.5 text-xs hover:bg-[#f0f8fc] flex items-center gap-2.5 ${color || 'text-[#38414f]'}`}>
         <MenuIcon type={iconType} className="w-3.5 h-3.5 flex-shrink-0" />
         <span>{label}</span>
       </button>
@@ -48,14 +48,14 @@ export const ContextMenu = React.forwardRef<HTMLDivElement, ContextMenuProps>(
       <div ref={resolvedRef} className="context-menu" style={{ left: pos.x, top: pos.y }} onClick={e => e.stopPropagation()}>
         {isDir ? item('open', '打开', onOpen!) : item('preview', '预览', onPreview)}
         {!isDir && item('download', '下载', onDownload)}
-        <div className="h-px bg-[#e2e8f0] my-1" />
+        <div className="h-px bg-[#e8ebf1] my-1" />
         {item('copy', '复制', onCopy)}
         {item('cut', '剪切', onCut)}
         {item('rename', '重命名', onRename)}
         {onCompress && item('compress', '压缩', onCompress)}
         {onExtract && item('extract', '解压', onExtract)}
-        <div className="h-px bg-[#e2e8f0] my-1" />
-        {item('delete', '删除', onDelete, 'text-[#dc2626]')}
+        <div className="h-px bg-[#e8ebf1] my-1" />
+        {item('delete', '删除', onDelete, 'text-[#e05a5a]')}
       </div>
     );
   }

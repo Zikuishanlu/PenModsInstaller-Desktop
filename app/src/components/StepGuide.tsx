@@ -20,7 +20,7 @@ export function StepGuide({ steps, currentStep }: StepGuideProps) {
           <div
             key={index}
             className={`
-              flex items-start gap-3 p-3 rounded-lg transition-all
+              flex items-start gap-3 p-3 rounded-xl transition-all
               ${isActive ? 'bg-blue-50 border border-blue-200 shadow-sm' : ''}
               ${isDone ? 'opacity-60' : ''}
             `}

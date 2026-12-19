@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>真机验证清单（PenMods 安装器桌面版 · 界面改版 / Bili 放映厅）</title>
+<style>
+:root{
+  --bg-top:#f9f9fb; --bg-bottom:#f2f2f8;
+  --white:#ffffff;
+  --pill:#ccecf7; --pill-deep:#b5e4f5;
+  --accent:#00a1d6; --accent-ink:#0087b8;
+  --ink:#38414f; --text:#5e6570; --muted:#8a92a0;
+  --chip:#e9f6fb;
+  --shadow-sm:0 5px 16px rgba(74,88,124,.08), 0 1px 3px rgba(74,88,124,.04);
+  --shadow-md:0 10px 28px rgba(74,88,124,.10), 0 2px 6px rgba(74,88,124,.05);
+}
+*{box-sizing:border-box;}
+html{background:var(--bg-bottom);}
+body{
+  margin:0; min-height:100vh; color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei UI','Microsoft YaHei','Noto Sans SC',sans-serif;
+  background:
+    radial-gradient(720px 400px at 92% -120px, rgba(255,255,255,.95) 0%, rgba(255,255,255,0) 72%),
+    linear-gradient(180deg,var(--bg-top) 0%, var(--bg-bottom) 100%);
+  background-attachment:fixed;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+/* 右上角露出一角的白色圆形浮块（呼应示例里右侧的白色圆角元素，纯装饰） */
+body::after{
+  content:''; position:fixed; right:-58px; top:78px; width:190px; height:190px; border-radius:999px;
+  background:var(--white); box-shadow:0 10px 30px rgba(74,88,124,.10); pointer-events:none; z-index:0;
+}
+.page{position:relative; z-index:1; max-width:980px; margin:0 auto; padding:42px 26px 92px;}
+
+/* ── 顶部：白色胶囊条 + 蓝色激活胶囊（对应示例第一行） ── */
+.hero{display:flex; flex-direction:column; align-items:flex-start; gap:14px; margin-bottom:6px;}
+.hero-title{
+  margin:0; display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px;
+  padding:6px; background:var(--white); border-radius:999px; box-shadow:var(--shadow-sm);
+  max-width:100%;
+}
+.hero-tab{
+  display:inline-flex; align-items:center; padding:10px 24px; border-radius:999px;
+  background:var(--pill); color:var(--accent); font-size:20px; font-weight:700; letter-spacing:.01em; line-height:1.25;
+}
+.hero-sub{
+  padding:6px 20px 6px 8px; font-size:13px; font-weight:500; color:var(--text); line-height:1.5;
+}
+.lead{
+  margin:0; padding:13px 22px; max-width:900px;
+  background:rgba(255,255,255,.74); border-radius:24px; box-shadow:0 2px 10px rgba(74,88,124,.05);
+  color:#69717f; font-size:13.5px; line-height:1.8;
+}
+
+/* ── 区块标题：白胶囊底 + 浅蓝胶囊标签 ── */
+.sec{margin-top:28px;}
+.sec-bar{
+  display:inline-flex; max-width:100%; margin:0 0 12px; padding:6px;
+  background:var(--white); border-radius:28px; box-shadow:var(--shadow-sm);
+}
+.sec-tab{
+  margin:0; display:inline-flex; align-items:center; padding:8px 20px; border-radius:22px;
+  background:var(--pill); color:var(--accent); font-size:16px; font-weight:650; line-height:1.45;
+  letter-spacing:.005em;
+}
+.sub-block{margin-top:18px;}
+.sub-bar{
+  display:inline-flex; align-items:center; gap:9px; margin:0 2px 10px; padding:6px 16px 6px 13px;
+  background:rgba(255,255,255,.86); border-radius:999px; box-shadow:0 2px 9px rgba(74,88,124,.06);
+  color:var(--ink); font-size:13.5px; font-weight:650; line-height:1.5;
+}
+.sub-bar::before{
+  content:''; flex:none; width:8px; height:8px; border-radius:999px; background:var(--accent);
+  box-shadow:0 0 0 4px rgba(0,161,214,.14);
+}
+
+/* ── 勾选条目：白色胶囊卡片 + 圆形药丸勾选点 ── */
+.items{display:flex; flex-direction:column; gap:9px;}
+.item{
+  position:relative; display:flex; align-items:flex-start; gap:12px;
+  padding:13px 20px 13px 16px; background:var(--white); border-radius:22px;
+  border:1.5px solid transparent;
+  box-shadow:0 4px 14px rgba(74,88,124,.065), 0 1px 2px rgba(74,88,124,.04);
+  cursor:pointer; transition:box-shadow .18s ease, background-color .18s ease, border-color .18s ease, transform .18s ease;
+}
+.item:hover{box-shadow:var(--shadow-md); transform:translateY(-1px);}
+.item:active{transform:translateY(0);}
+.item input{position:absolute; opacity:0; width:1px; height:1px; pointer-events:none;}
+.tick{
+  flex:none; width:22px; height:22px; margin-top:1px; border-radius:999px;
+  display:grid; place-items:center; background:var(--white);
+  box-shadow:inset 0 0 0 2px #d9dee9; transition:background-color .18s ease, box-shadow .18s ease;
+}
+.tick::after{
+  content:''; width:10px; height:6px; margin-top:-2px;
+  border-left:2.2px solid transparent; border-bottom:2.2px solid transparent;
+  transform:rotate(-45deg); transition:border-color .15s ease;
+}
+.item input:focus-visible + .tick{box-shadow:inset 0 0 0 2px #8fd6ee, 0 0 0 4px rgba(0,161,214,.2);}
+.item input:checked + .tick{background:var(--pill); box-shadow:inset 0 0 0 2px #86d3ee;}
+.item input:checked + .tick::after{border-color:var(--accent);}
+.item:has(input:checked){background:#f3fbfe; border-color:#d2eef8;}
+.txt{flex:1; min-width:0; font-size:14px; line-height:1.74; color:var(--text);}
+.txt strong{color:var(--ink); font-weight:650;}
+.item:has(input:checked) .txt{color:#6d8593;}
+.item:has(input:checked) .txt strong{color:var(--accent);}
+
+code{
+  font-family:'JetBrains Mono','Cascadia Code',Consolas,'Courier New',monospace;
+  font-size:.88em; padding:1px 7px; border-radius:8px;
+  background:var(--chip); color:var(--accent-ink); white-space:break-spaces;
+}
+ul.sub{list-style:none; margin:7px 0 0; padding:0; display:flex; flex-direction:column; gap:4px;}
+ul.sub li{position:relative; padding-left:15px; font-size:13px; line-height:1.72; color:#666e7b;}
+ul.sub li::before{
+  content:''; position:absolute; left:2px; top:9px; width:5px; height:5px; border-radius:999px;
+  background:#94d3e9;
+}
+
+/* ── 普通条目 / 验收条目 ── */
+.notes{display:flex; flex-direction:column; gap:9px;}
+.note-row{
+  display:flex; align-items:flex-start; gap:11px; padding:12px 20px;
+  background:var(--white); border-radius:20px;
+  box-shadow:0 3px 12px rgba(74,88,124,.06), 0 1px 2px rgba(74,88,124,.035);
+  font-size:14px; line-height:1.74; color:var(--text);
+}
+.note-row::before{
+  content:''; flex:none; width:7px; height:7px; margin-top:10px; border-radius:999px; background:var(--accent); opacity:.8;
+}
+.acc-row{
+  display:flex; align-items:flex-start; gap:12px; padding:13px 20px 13px 14px;
+  background:var(--white); border-radius:22px;
+  box-shadow:0 4px 14px rgba(74,88,124,.065), 0 1px 2px rgba(74,88,124,.04);
+  font-size:14px; line-height:1.74; color:var(--text);
+}
+.acc-num{
+  flex:none; min-width:28px; height:28px; padding:0 9px; margin-top:1px; border-radius:999px;
+  display:inline-grid; place-items:center; background:var(--pill); color:var(--accent);
+  font-size:12.5px; font-weight:700; line-height:1;
+}
+.acc-row strong{color:var(--ink); font-weight:650;}
+
+::selection{background:var(--pill); color:var(--accent-ink);}
+
+@media (max-width:720px){
+  .page{padding:28px 16px 72px;}
+  body::after{display:none;}
+  .hero-tab{font-size:17px; padding:9px 18px;}
+  .hero-sub{padding:4px 14px 4px 4px;}
+  .sec-tab{font-size:15px; padding:7px 16px;}
+  .item{padding:12px 14px 12px 13px; border-radius:20px;}
+  .txt, .note-row, .acc-row{font-size:13.5px;}
+}
+@media (prefers-reduced-motion:reduce){
+  .item{transition:none;}
+}
+@media print{
+  body{background:#fff;}
+  body::after{display:none;}
+  .page{max-width:none; padding:12mm 10mm;}
+  .item, .note-row, .acc-row, .sec-bar, .hero-title{box-shadow:none; border:1px solid #e2e6ee;}
+  .item{break-inside:avoid;}
+}
+</style>
+</head>
+<body>
+<main class="page">
+<header class="hero">
+  <h1 class="hero-title"><span class="hero-tab">真机验证清单</span><span class="hero-sub">（PenMods 安装器桌面版 · 界面改版 / Bili 放映厅）</span></h1>
+  <p class="lead">按顺序逐项勾选即可，每条都写明「怎么做 → 应该看到什么」；对不上时按第 9 节反馈。 建议预留 60–90 分钟；A–D 不需要词典笔，先做完可排除大部分环境问题。</p>
+</header>
+
+<section class="sec">
+  <div class="sec-bar"><h2 class="sec-tab">0. 准备</h2></div>
+  <label class="item"><input type="checkbox" data-k="0.1"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>0.1 设备与线材</strong>：有道词典笔 YDP02X（二代）一台，电量 &gt; 50%；支持数据传输的 USB 线（不是纯充电线）；Windows 10/11 x64 电脑。</span></label>
+<label class="item"><input type="checkbox" data-k="0.2"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>0.2 备份</strong>：词典笔里的重要数据先备份（单词本 / 学习记录可在设备系统设置里备份）；电脑上已下载的视频不用删，但记一下保存目录。</span></label>
+<label class="item"><input type="checkbox" data-k="0.3"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>0.3 网络</strong>：电脑可正常访问 B站（<code>www.bilibili.com</code>、<code>api.bilibili.com</code>）与 GitHub；如果开了代理 / 加速器的 TLS 解密，先关掉或把 B站 / GitHub 加入直连。</span></label>
+<label class="item"><input type="checkbox" data-k="0.4"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>0.4 ffmpeg（可选，测 1080P 才需要）</strong>：在命令行执行 <code>where ffmpeg</code> 能输出路径即可；没有也能测，只是 1080P 只会保存双轨、不合并。</span></label>
+<label class="item"><input type="checkbox" data-k="0.5"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>0.5 构建 / 启动</strong>（在 <code>app/</code> 目录执行，任选其一）：<ul class="sub"><li>开发模式：<code>npm install</code>（首次）→ <code>npm run dev</code></li><li>或先做静态检查：<code>npm run typecheck</code> → <code>npm run build</code> → <code>npm run smoke</code>（应显示 <code>62/62 通过</code>）</li></ul></span></label>
+<label class="item"><input type="checkbox" data-k="0.6"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>0.6 已知边界（正常现象，不算缺陷）</strong>：<ul class="sub"><li>应用内播放器最高 720P；1080P 走「下载 + ffmpeg 合并」。</li><li>多段传输的视频、CDN 限制、需要弹幕 / 评论时，用「网页版」兜底。</li><li>未登录时 1080P 选项是禁用的，下载队列里 1080P 需要登录。</li><li>提示「未检测到设备」时先查 OTG 线与 ADB 开关（见 C1）。</li></ul></span></label>
+</section>
+<section class="sec">
+  <div class="sec-bar"><h2 class="sec-tab">A. 启动与整体界面（无设备）</h2></div>
+  <label class="item"><input type="checkbox" data-k="A1"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>A1 免责声明弹窗</strong>：启动应用 → 应出现居中的白色圆角弹窗「使用须知 &amp; 免责声明」；不滚到底部时底部按钮为禁用态，右侧圆环为蓝色进度；滚到底后按钮变蓝可点并出现 ✓；点击后进入主界面。</span></label>
+<label class="item"><input type="checkbox" data-k="A2"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>A2 整体视觉</strong>：主界面应为冷白浅底 + 白色胶囊卡片 / 侧栏 / 顶栏（主色 B站蓝 #00a1d6、激活态淡青蓝胶囊 #ccecf7、正文深灰 #5e6570）；圆角、阴影、间距统一，无文字被裁切或溢出。</span></label>
+<label class="item"><input type="checkbox" data-k="A3"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>A3 导航</strong>：左侧栏依次有「常用功能」：PenMods 安装、视频、插件安装、终端、文件管理；「工具」：开启 SSH、OTA 更新、设置。逐一点击：只有一个导航项处于淡青蓝胶囊高亮态（蓝字 + 白底蓝图标 + 右侧蓝点），其余为灰字；顶部标题与副标题随页面切换一致。</span></label>
+<label class="item"><input type="checkbox" data-k="A4"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>A4 侧栏底部状态卡</strong>：显示「设备连接 · 未连接设备 · USB」，状态点为灰色；顶栏右侧有「USB / SSH」分段切换与蓝色「USB 连接」按钮。</span></label>
+<label class="item"><input type="checkbox" data-k="A5"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>A5 窗口收窄</strong>：把窗口拉到最小宽度（约 960px）再拉宽到 1400px：侧栏在窄屏收成图标条（不挡内容），顶栏控件不换行错位；视频页在宽屏为 3 列卡片、窄屏为 2 列。</span></label>
+<label class="item"><input type="checkbox" data-k="A6"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>A6 输入控件一致性</strong>：任选「设置」「视频 → 下载」的输入框 / 下拉框：悬停有描边、聚焦有蓝色光环、圆角一致；下拉选项可正常选择。</span></label>
+<label class="item"><input type="checkbox" data-k="A7"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>A7 滚动与页脚</strong>：任意长页面（设置、视频发现）滚动：顶栏白色固定、内容从下方穿过但标题清晰可读；页脚版权与链接在页面底部。</span></label>
+</section>
+<section class="sec">
+  <div class="sec-bar"><h2 class="sec-tab">B. 视频模块 · 无设备（核心，优先做）</h2></div>
+  
+<div class="sub-block"><h3 class="sub-bar">B1 发现与搜索</h3><div class="items"><label class="item"><input type="checkbox" data-k="B1.1"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B1.1 发现页加载</strong>：进入「视频」：顶部出现「Bili 放映厅」蓝青色小电视标；下方「热门推荐」卡片流加载出真实封面（时长 / 播放量 / 「百万播放」等角标 / UP 主 / 弹幕数），无破图（个别封面加载失败可忽略）。</span></label><label class="item"><input type="checkbox" data-k="B1.2"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B1.2 刷新</strong>：点「刷新」→ 卡片重新加载并回到第 1 页。</span></label><label class="item"><input type="checkbox" data-k="B1.3"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B1.3 加载更多</strong>：滚到底点「加载更多」→ 追加下一页且不出现重复视频；到末尾显示「— 已经到底啦 —」。</span></label><label class="item"><input type="checkbox" data-k="B1.4"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B1.4 搜索</strong>：顶部搜索框输入关键词（如 <code>原神</code>）回车或点「搜索 / 播放」→ 出现「搜索结果 “原神” · 找到 N 个视频」，卡片标题无 <code>&amp;lt;em&amp;gt;</code> 等高亮标签残留；点「回到热门」回到热门流。</span></label><label class="item"><input type="checkbox" data-k="B1.5"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B1.5 热搜词</strong>：顶部「大家在搜」显示 8 个左右热词；点任意热词 → 搜索框被填入该词并切到搜索结果。</span></label><label class="item"><input type="checkbox" data-k="B1.6"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B1.6 空 / 错状态</strong>：断网后搜索：应出现白色胶囊空状态卡片 + 报错文案 + 「重试」「用网页版浏览」按钮；恢复网络点重试可恢复。</span></label><label class="item"><input type="checkbox" data-k="B1.7"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B1.7 设置 / 登录态提示</strong>：右上角未登录时显示「未登录 · 去网页版登录」；点它直接切到「网页版」页签。</span></label></div></div>
+<div class="sub-block"><h3 class="sub-bar">B2 在线播放（原生播放器）</h3><div class="items"><label class="item"><input type="checkbox" data-k="B2.1"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B2.1 点卡片即播</strong>：在发现页点第一张卡片 → 进入播放器视图：顶部显示返回 / 标题 / UP 主 · 播放量 · 日期 / 浏览器 / 网页播放 / 蓝色「下载」；播放区自动播放并能听到声音（如视频原本有声），拖动进度条可跳转。</span></label><label class="item"><input type="checkbox" data-k="B2.2"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B2.2 页面自适应</strong>：播放中顶部自动收起热搜词、头部留白变紧；切「发现」页签（或点「返回」）能回到发现流。</span></label><label class="item"><input type="checkbox" data-k="B2.3"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B2.3 清晰度切换</strong>：在播放器下方点清晰度胶囊（如 高清 720P / 清晰 480P / 流畅 360P）→ 短暂加载后重新起播，画面清晰度变化；切回 720P 正常。</span></label><label class="item"><input type="checkbox" data-k="B2.4"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B2.4 分P</strong>：找多 P 视频（搜索 <code>合集</code> 或热门的多集视频），播放器下方出现分P胶囊，点 P2 能切集并重新播放。</span></label><label class="item"><input type="checkbox" data-k="B2.5"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B2.5 相关推荐</strong>：播放器下方「接下来」显示相关视频；点一条 → 切换播放该视频，标题 / 相关推荐同步刷新。</span></label><label class="item"><input type="checkbox" data-k="B2.6"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B2.6 搜索结果的视频</strong>：从 B1.4 的搜索结果点一个视频 → 同样能进入播放器并起播（搜索接口不带 cid，会先补全视频信息）。</span></label><label class="item"><input type="checkbox" data-k="B2.7"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B2.7 粘贴链接直接播</strong>：顶部搜索框粘贴 BV 号 / <code>https://www.bilibili.com/video/BV…</code> / <code>b23.tv/…</code> 短链 → 点「搜索 / 播放」→ 直接进入该视频的播放器，不经过搜索列表。</span></label><label class="item"><input type="checkbox" data-k="B2.8"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B2.8 错误链接</strong>：粘贴无法识别的字符串会当作搜索；粘贴不存在的 BV 号 → 搜索框下方出现红色提示条，可点 ✕ 关闭。</span></label><label class="item"><input type="checkbox" data-k="B2.9"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B2.9 网页兜底</strong>：播放器内点「网页播放」→ 跳到「网页版」并打开当前视频页；点「浏览器」→ 系统默认浏览器打开 B站 视频页。</span></label></div></div>
+<div class="sub-block"><h3 class="sub-bar">B3 下载、推送与队列</h3><div class="items"><label class="item"><input type="checkbox" data-k="B3.1"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B3.1 从播放器进入下载</strong>：播放中点蓝色「下载」→ 切到「下载」页签，链接已自动填入并完成解析：出现封面、标题、UP 主、时长、约 XX MB 大小提示与「下载 720P」蓝色胶囊按钮。</span></label><label class="item"><input type="checkbox" data-k="B3.2"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B3.2 手动解析</strong>：在「下载」页输入 BV 号 / av 号 / 完整链接 / b23.tv 短链（输入框带 <code>BV1xx…</code> 占位提示）→ 点「解析」→ 得到解析结果；输入乱码 → 红色提示「没认出视频号…」。</span></label><label class="item"><input type="checkbox" data-k="B3.3"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B3.3 分P / 画质选择</strong>：多 P 视频解析后可选分P与画质；未登录时 1080P 选项后带「（需登录）」且不可选；下方有黄色提示说明 1080P 需要登录 / SESSDATA。</span></label><label class="item"><input type="checkbox" data-k="B3.4"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B3.4 体积预览</strong>：切换画质后大小提示变化（<code>约 66.08 MB · 单个 mp4，含声音</code>；1080P 切换前若未登录不可选）。</span></label><label class="item"><input type="checkbox" data-k="B3.5"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B3.5 开始下载</strong>：点「下载 720P」→ 底部弹出提示「已加入下载队列：《标题》（720P）」；页面下方「下载队列」出现任务：P1 / 720P 徽标、进度条、百分比、大小（已下 / 总共）、「取消」按钮。</span></label><label class="item"><input type="checkbox" data-k="B3.6"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B3.6 切页不中断</strong>：下载进行中切到「发现」或「设置」再切回「下载」：任务仍在继续下载 / 已完成，没有重置；顶部 Hero 右上出现「N 个任务进行中」或「已下载 N 个」，点它也能回到下载列表。</span></label><label class="item"><input type="checkbox" data-k="B3.7"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B3.7 取消与重试</strong>：下载中点「取消」→ 任务变「已取消」，提示「已取消，可重新下载」，出现「重试」「移除」；点「重试」能重新开始；再点「移除」任务消失。</span></label><label class="item"><input type="checkbox" data-k="B3.8"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B3.8 下载完成</strong>：等任务到 100% → 徽标变绿色「已完成」，出现「推送到笔（未连接设备时显示未连接设备并禁用）」「打开位置」「删除」；「本机已下载」列表出现该文件与大小。</span></label><label class="item"><input type="checkbox" data-k="B3.9"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B3.9 本机文件操作</strong>：点「打开位置」→ 资源管理器定位到文件；「刷新」更新列表；「更改目录」选新目录后保存目录更新、后续下载落到新目录；「位置」同打开位置；垃圾桶按钮删除前有确认弹窗，删除后列表移除（刚下载的任务仍可再点删除，但文件已不存在会提示）。</span></label><label class="item"><input type="checkbox" data-k="B3.10"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B3.10 未连接时推送</strong>：点「推送到笔」（禁用态）或直接观察按钮文案应为未连接提示；若从已完成任务点（已连接状态由后文真机部分测）。</span></label></div></div>
+<div class="sub-block"><h3 class="sub-bar">B4 网页版与登录 / 1080P</h3><div class="items"><label class="item"><input type="checkbox" data-k="B4.1"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B4.1 网页版加载</strong>：切「网页版」页签：先看到胶囊工具栏（后退 / 前进 / 刷新 / 回到 B站 首页 / 地址胶囊 / 登录态徽标 / 蓝色「下载这个视频」），下方加载真实 B站 首页；等几秒应显示 B站 首页内容（非空白、非错误页）。</span></label><label class="item"><input type="checkbox" data-k="B4.2"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B4.2 站内浏览</strong>：在网页版里点视频、搜索、刷新、后退 / 前进 / 回首页均正常；站外链接尝试新窗口时交给系统浏览器，不在 webview 里跳到外站。</span></label><label class="item"><input type="checkbox" data-k="B4.3"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B4.3 下载这个视频</strong>：在网页版里打开一个视频页 → 点右上角蓝色「下载这个视频」→ 切到「下载」页签并自动解析出该视频；若当前不是视频页，该按钮应为禁用态。</span></label><label class="item"><input type="checkbox" data-k="B4.4"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B4.4 保留状态</strong>：在网页版滚动 / 搜索后切到「发现」再切回「网页版」：页面停留在原位置，没有重新加载。</span></label><label class="item"><input type="checkbox" data-k="B4.5"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B4.5 登录同步（需要 B站 账号）</strong>：在网页版点「登录」扫码 / 密码登录 → 等页面加载完：网页版徽标变为「已登录 · 1080P 可用」，Hero 右上变为绿色「已登录 · 1080P 可用」；回「下载」解析任一视频，1080P 变为可选、黄色提示消失。</span></label><label class="item"><input type="checkbox" data-k="B4.6"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B4.6 1080P 下载</strong>：<ul class="sub"><li>本机有 ffmpeg：解析后选 1080P → 下载 → 任务先显示「下载中」再显示「合并音视频…」→ 完成后「已完成」，且没有「未合并」橙色徽标；「打开位置」得到单个 mp4，可正常播放且有声音。</li><li>本机无 ffmpeg：设置页显示 ffmpeg「未找到」，任务完成后带橙色「未合并 · 缺少 ffmpeg」徽标，本机出现视频 / 音频两个文件，按钮「推送到笔」禁用。</li></ul></span></label><label class="item"><input type="checkbox" data-k="B4.7"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B4.7 退出登录</strong>：在网页版退出登录 → Hero 状态回到「未登录 · 去网页版登录」，1080P 再次不可选；如果之前在设置里手填过 SESSDATA，则不应被网页版退出误清（可先手填、再网页登录、再退出验证）。</span></label><label class="item"><input type="checkbox" data-k="B4.8"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B4.8 手填 SESSDATA</strong>：设置 → 视频 → 粘贴 SESSDATA → 保存 → 显示成功提示；回视频页 Hero 变已登录；设置里「清除」后恢复未登录（不会把值显示出来）。</span></label></div></div>
+<div class="sub-block"><h3 class="sub-bar">B5 视频·异常与边界</h3><div class="items"><label class="item"><input type="checkbox" data-k="B5.1"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B5.1 不可播视频</strong>：找需要特殊权限 / 会员 / 分段传输的视频：播放区应出现遮罩说明 + 「重试」「用网页版播放」「下载到本地」按钮，点「用网页版播放」能到网页版对应页。</span></label><label class="item"><input type="checkbox" data-k="B5.2"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B5.2 CDN 失败</strong>：断网后点开视频：出现错误遮罩，点「重试」恢复网络后可播。</span></label><label class="item"><input type="checkbox" data-k="B5.3"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B5.3 下载失败</strong>：下载中拔网线几秒再插回：任务显示失败原因，可「重试」续下（进度可能从断点继续或重来，最终能完成即可）。</span></label><label class="item"><input type="checkbox" data-k="B5.4"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>B5.4 重复播放</strong>：连续快速切换 3 个视频 / 分P：只保留最后一次请求的结果，不出现「旧视频画面覆盖新标题」的错乱。</span></label></div></div>
+</section>
+<section class="sec">
+  <div class="sec-bar"><h2 class="sec-tab">C. 真机连接</h2></div>
+  <label class="item"><input type="checkbox" data-k="C1"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>C1 开启 ADB</strong>：词典笔主屏 → 设置 → 关于 → 连续点「法律监管」约 10 次，直到提示「ADB 已开启」。</span></label>
+<label class="item"><input type="checkbox" data-k="C2"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>C2 USB 连接</strong>：插好数据线 → 顶栏保持「USB」→ 点「USB 连接」→ 浏览器式设备选择框出现词典笔 → 允许后顶栏显示绿色状态点 + 设备序列号 + 「断开」，侧栏底部状态卡更新为已连接。</span></label>
+<label class="item"><input type="checkbox" data-k="C3"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>C3 断开与重连</strong>：点「断开」→ 状态回到未连接；重新连接正常。USB 线被拔掉时顶栏提示断开，不残留假连接态。</span></label>
+<label class="item"><input type="checkbox" data-k="C4"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>C4 连接失败提示</strong>：不插线点「USB 连接」/ 取消选择框：应给出中文错误提示（提示条），不崩溃、不卡死。</span></label>
+<label class="item"><input type="checkbox" data-k="C5"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>C5 SSH 连接</strong>（先完成 E4 开启 SSH）：顶栏切到「SSH」→ 点「SSH 连接」→ 在白色胶囊浮层里填主机 IP、端口（默认 22）、密码（默认 <code>CherryYoudao</code>）→ 点「连接 SSH」→ 成功后状态点变绿并显示 <code>SSH &amp;lt;IP&amp;gt;</code>。</span></label>
+</section>
+<section class="sec">
+  <div class="sec-bar"><h2 class="sec-tab">D. 视频 × 真机（先进「视频 → 下载」）</h2></div>
+  <label class="item"><input type="checkbox" data-k="D1"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>D1 推送到笔</strong>：在已连接设备（USB 或 SSH）下，下载队列里对一个「已完成」且未合并徽标为无的任务点「推送到笔」→ 徽标变「推送到笔 / 推送到笔 xx%」→ 完成提示「已推到笔：/userdisk/Videos/xxx.mp4」，按钮变「再推一次」，任务出现绿色「已推到笔」。</span></label>
+<label class="item"><input type="checkbox" data-k="D2"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>D2 设备上核对</strong>：词典笔文件管理 / 文件管理器里进入 <code>/userdisk/Videos</code>（或在设置里改过的「笔上目录」），能看到该 mp4、大小一致、可播放出声。</span></label>
+<label class="item"><input type="checkbox" data-k="D3"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>D3 自动推送</strong>：设置 → 视频 → 勾选「下载完成后自动推送到笔」→ 下载一个 720P 视频：完成后无需手动点，自动推送到设备并弹出已推到笔提示；未合并的双轨任务不应被自动推送。</span></label>
+<label class="item"><input type="checkbox" data-k="D4"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>D4 空间不足 / 未连接</strong>：断开设备点「推送到笔」→ 提示「设备未连接，先连上词典笔再推送」；连接后如果笔上剩余空间不足，应给出「笔上空间不够：需要 X，只剩 Y」的提示而不是静默失败。</span></label>
+<label class="item"><input type="checkbox" data-k="D5"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>D5 修改笔上目录</strong>：设置 → 视频 → 「笔上目录（推送目标）」改为如 <code>/userdisk/Movies</code> → 下载一个新视频并推送 → 文件落在新目录，旧目录文件不受影响。</span></label>
+<label class="item"><input type="checkbox" data-k="D6"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>D6 同时下载数</strong>：设置里把「同时下载数」改为 1，同时开始两个 720P 下载：队列里应只有 1 个在跑、另一个「排队中」；改回 2 后下一个自动开始。</span></label>
+<label class="item"><input type="checkbox" data-k="D7"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>D7 推完后删除</strong>：对已推送任务点「删除」仅删电脑上的文件，词典笔上的文件仍在。</span></label>
+</section>
+<section class="sec">
+  <div class="sec-bar"><h2 class="sec-tab">E. 设备功能逐页（USB 连接下做，SSH 也顺带回归）</h2></div>
+  
+<div class="sub-block"><h3 class="sub-bar">E1 PenMods 安装</h3><div class="items"><label class="item"><input type="checkbox" data-k="E1.1"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E1.1 在线清单</strong>：「PenMods 安装」页显示组件：PenMods 主程序（必选、已勾选且灰显）、视频播放器、MathJax 公式渲染、PP-OCRv5 识别，带版本 / 大小 / 说明；点「刷新」可重拉。</span></label><label class="item"><input type="checkbox" data-k="E1.2"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E1.2 步骤条</strong>：顶部步骤 安装包 → 连接设备 → 执行安装，当前步骤为蓝色高亮，完成为绿色。</span></label><label class="item"><input type="checkbox" data-k="E1.3"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E1.3 开始安装</strong>：保持默认勾选 + 勾选 SSL 证书 → 点「开始安装」→ 出现安装日志（深色终端风卡片，逐行输出、自动滚动）与进度；完成后设备重启；按提示重启后词典笔上出现 PenMods（应用列表可见 / 功能生效）。</span></label><label class="item"><input type="checkbox" data-k="E1.4"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E1.4 不勾 SSL</strong>：重新进入安装，取消「SSL 证书」→ 安装流程不推送 CA.zip；适合已装过 PenMods 的设备。</span></label><label class="item"><input type="checkbox" data-k="E1.5"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E1.5 SSH 模式下安装</strong>：切到 SSH 连接后，安装页顶部出现黄色提示「仅支持 USB 模式」+「切到 USB」按钮；点它自动切回 USB。</span></label><label class="item"><input type="checkbox" data-k="E1.6"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E1.6 手动安装包</strong>：在「安装包」卡片虚线框选择本地 <code>update_vX.zip</code>（官方完整包）/ 组件 zip / 含 <code>patch.sh</code> 的老式包 / 单个 <code>.so</code>：应识别类型并给出说明，按提示执行安装后可成功。</span></label><label class="item"><input type="checkbox" data-k="E1.7"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E1.7 快速更新</strong>：点「选择 libPenMods.so」选一个 <code>.so</code> → 自动推送并完成更新提示。</span></label><label class="item"><input type="checkbox" data-k="E1.8"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E1.8 卸载</strong>：点「卸载」→ 有确认弹窗 → 确认后出现一次性操作提示区（成功 / 失败），完成后设备恢复原版并重启；个人数据保留。</span></label></div></div>
+<div class="sub-block"><h3 class="sub-bar">E2 插件安装 / 插件市场</h3><div class="items"><label class="item"><input type="checkbox" data-k="E2.1"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E2.1 分段控件</strong>：「插件安装」页顶部「本地安装 / 插件市场」为白色胶囊分段控件（激活项淡青蓝底蓝字），切换顺滑、当前项高亮。</span></label><label class="item"><input type="checkbox" data-k="E2.2"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E2.2 本地安装</strong>：未连接时显示统一的未连接空状态（图标 + 说明）；连接后出现「上传 ZIP」「选择文件夹」两个虚线框，选一个插件包 → 显示待安装插件卡片（图标 / 名称 / 版本 / 作者 / 文件数）→ 点「安装到设备」→ 进度条 → 「安装完成！打开词典笔的插件管理即可看到」；下方「已安装」列表出现该插件（可点「刷新」）。</span></label><label class="item"><input type="checkbox" data-k="E2.3"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E2.3 卸载插件</strong>：已安装列表点某插件「卸载」→ 确认后提示已卸载并从列表移除；设备端对应目录已删除。</span></label><label class="item"><input type="checkbox" data-k="E2.4"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E2.4 插件市场列表</strong>：切「插件市场」：加载内置清单（电子书阅读器、BiliPocket、QQ 音乐、QQ 等，视清单更新而定）；每张卡片有图标 / 名称 / 版本 / 来源 / 星数 / 描述 / 「查看仓库」「安装」。</span></label><label class="item"><input type="checkbox" data-k="E2.5"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E2.5 搜索与设置</strong>：搜索框输入 <code>QQ</code> 过滤卡片；点「设置」展开 GitHub Token 与「从 ZIP 地址安装」；Token 保存后提示已保存；无 Token 时清单加载受匿名限额影响属正常。</span></label><label class="item"><input type="checkbox" data-k="E2.6"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E2.6 市场安装</strong>：已连接设备下点某插件「安装」→ 卡片内出现下载进度与阶段文字 → 完成后按钮变「重新安装」或出现「已装」徽标；设备端插件目录出现该插件。</span></label><label class="item"><input type="checkbox" data-k="E2.7"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E2.7 未连接时浏览</strong>：断开设备后仍可浏览市场，但「安装」禁用并显示黄色提示；「查看仓库」应在系统浏览器打开 GitHub 页面。</span></label></div></div>
+<div class="sub-block"><h3 class="sub-bar">E3 文件管理 / 终端</h3><div class="items"><label class="item"><input type="checkbox" data-k="E3.1"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E3.1 文件管理空态与连接</strong>：未连接时显示统一未连接卡片；连接后进入文件管理器：左侧目录树 / 路径栏 / 工具栏 / 文件列表 / 状态栏布局正常，玻璃风格与全站一致。</span></label><label class="item"><input type="checkbox" data-k="E3.2"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E3.2 浏览</strong>：进 <code>/userdisk</code>、<code>/userdata/PenMods</code> 等目录来回切换、前进后退、刷新；列表 / 网格视图切换、排序、多选（含全选）正常。</span></label><label class="item"><input type="checkbox" data-k="E3.3"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E3.3 文件操作</strong>：新建文件夹、重命名、复制 / 粘贴到剪贴板栏、删除（确认）、上传（点选与拖拽）、下载、预览图片 / 文本；操作后列表与「已选 N 项」操作条同步。</span></label><label class="item"><input type="checkbox" data-k="E3.4"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E3.4 终端（USB）</strong>：「终端」页未连接时显示统一提示；连接后出现深色终端，输入 <code>ls /userdisk</code>、<code>uname -a</code> 有输出；窗口缩放时终端自适应。</span></label><label class="item"><input type="checkbox" data-k="E3.5"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E3.5 终端（SSH）</strong>：切 SSH 连接后，终端同样可交互，断开时输出「连接已关闭」等提示，不卡死页面。</span></label></div></div>
+<div class="sub-block"><h3 class="sub-bar">E4 开启 SSH</h3><div class="items"><label class="item"><input type="checkbox" data-k="E4.1"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E4.1 未用 USB 连接</strong>：仅 SSH 模式或未连接时，页面显示「请先用 USB 连接设备」空状态。</span></label><label class="item"><input type="checkbox" data-k="E4.2"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E4.2 探测环境</strong>：USB 连接下点「探测环境（只读）」→ 下方「设备输出」终端卡片打印架构 / 二进制 / 22 端口 / 主机密钥等信息；不修改设备。</span></label><label class="item"><input type="checkbox" data-k="E4.3"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E4.3 一键开启 SSH</strong>：可改 root 密码或保持默认 <code>CherryYoudao</code> → 点「一键开启 SSH」→ 输出中出现 22 端口监听 / sshd 运行；出现状态徽标（如「✓ 检测到 sshd」「✓ 22 端口监听中」）。</span></label><label class="item"><input type="checkbox" data-k="E4.4"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E4.4 开机自启</strong>：点「设置开机自启」→ 输出包含写入 <code>/etc/init.d/S50sshd</code> 与校验信息；重启设备后 SSH 仍可连；点「取消自启」后重启不再自启。</span></label><label class="item"><input type="checkbox" data-k="E4.5"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E4.5 一键连接</strong>：点「读取设备 IP 并一键连接 SSH」→ 自动读取 IP、连接 SSH、断开 USB 并跳到文件管理 / 连接态切到 SSH；失败时有中文说明。</span></label><label class="item"><input type="checkbox" data-k="E4.6"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E4.6 顶栏 SSH 浮层</strong>：手动用 SSH 模式连接一次（C5），浮层与全站一致：白色圆角卡片 + 胶囊输入框 + 蓝色按钮，输入框 / 标签 / 连接按钮对齐。</span></label></div></div>
+<div class="sub-block"><h3 class="sub-bar">E5 OTA 更新</h3><div class="items"><label class="item"><input type="checkbox" data-k="E5.1"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E5.1 加载列表</strong>：进入页面自动加载 <code>Lyrecoul/penmods-ota</code> 的更新包：显示最新版 <code>2.7.8 5.9MB</code> 之类的最新版本条 + 列表（版本号、<code>update_vX.zip</code>、大小、「预发布 / 最新」徽标、「安装」按钮）；点「刷新」可重拉；改仓库名 / 换源后点「加载」有效。</span></label><label class="item"><input type="checkbox" data-k="E5.2"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E5.2 一键更新</strong>：已连接设备点「一键更新到最新」→ 进度条 + 阶段文字 → 完成后出现绿色提示「更新已完成，建议重启设备…」+「重启设备」按钮；点重启设备后设备重启并生效。</span></label><label class="item"><input type="checkbox" data-k="E5.3"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E5.3 单版本安装 / 自定义包</strong>：列表里选一个版本点「安装」可完成；「自定义更新包地址」粘贴 zip 直链点「推送」可安装；「说明」展开 / 收起正常。</span></label><label class="item"><input type="checkbox" data-k="E5.4"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E5.4 未连接</strong>：未连接时显示黄色提示「未连接设备…」且更新按钮禁用，仍可浏览列表。</span></label></div></div>
+<div class="sub-block"><h3 class="sub-bar">E6 设置</h3><div class="items"><label class="item"><input type="checkbox" data-k="E6.1"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E6.1 GitHub Token</strong>：顶部提示条「这里的配置都只保存在本机…」；输入 Token 点「保存」→ 提示已保存；点「测试连接」→ 显示「连通正常：剩余 N / M 次」；填错误 Token 有明确报错；清空保存后提示已清除。</span></label><label class="item"><input type="checkbox" data-k="E6.2"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E6.2 设备连接</strong>：分段「USB 数据线 / SSH 无线」为统一样式；切到 SSH 无线出现默认主机 / 端口输入；修改后回视频页或顶栏读取生效。</span></label><label class="item"><input type="checkbox" data-k="E6.3"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E6.3 视频设置</strong>：保存目录「更改」弹出目录选择；笔上目录、同时下载数（1/2/3）、自动推送开关、SESSDATA 保存 / 清除、ffmpeg 检测结果与「重新检测」、说明文字均正常（说明里的入口名称应为「视频 → 网页版」）。</span></label><label class="item"><input type="checkbox" data-k="E6.4"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E6.4 本地数据</strong>：点「清除本地设置」→ 确认后出现绿色提示 +「立即刷新」；刷新后 Token / 连接方式 / 视频设置 / SESSDATA 被清（已下载的视频和笔上文件不受影响）。</span></label><label class="item"><input type="checkbox" data-k="E6.5"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>E6.5 关于</strong>：显示版本号；点「检查更新」→ 显示已是最新 / 或有新版本与下载按钮；链接（项目仓库 / 网页版源码 / 在线版 / 许可证）可在系统浏览器打开。</span></label></div></div>
+</section>
+<section class="sec">
+  <div class="sec-bar"><h2 class="sec-tab">F. 回归与收尾</h2></div>
+  <label class="item"><input type="checkbox" data-k="F1"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>F1 切页保活</strong>：终端 / 文件管理 / 网页版 / 视频发现 / 设置之间来回切换：终端不闪断、网页版停在原页、发现流不重新加载、正在下载的任务不中断。</span></label>
+<label class="item"><input type="checkbox" data-k="F2"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>F2 重启持久化</strong>：完全退出应用再启动：连接方式、SSH 默认地址、视频保存目录 / 笔上目录 / 并发数 / 自动推送、SESSDATA、GitHub Token、页签记忆都保留；免责声明确认后本次会话不再重复弹。</span></label>
+<label class="item"><input type="checkbox" data-k="F3"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>F3 断网启动</strong>：拔网线启动应用：不白屏、不崩溃；视频发现给出可重试的错误态；插件市场给出错误提示；本地功能（设置 / 已下载文件）仍可用。</span></label>
+<label class="item"><input type="checkbox" data-k="F4"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>F4 二开打包（如要分发）</strong>：<code>npm run dist</code> 后运行 <code>release/</code> 里的安装版与 <code>npm run dist:portable</code> 的便携版：窗口正常出现、图标正常、视频与 WebView 功能正常；双击 exe 秒退时保留 <code>%TEMP%\penmods-installer-boot.log</code>。</span></label>
+<label class="item"><input type="checkbox" data-k="F5"><span class="tick" aria-hidden="true"></span><span class="txt"><strong>F5 收尾</strong>：把测试用的下载任务清空、测试目录文件删除（可选）；关闭应用；按第 9 节整理结果。</span></label>
+</section>
+<section class="sec">
+  <div class="sec-bar"><h2 class="sec-tab">9. 发现问题怎么反馈</h2></div>
+  
+<div class="notes"><div class="note-row"><span>记录以下信息（QQ <code>3876655271</code> / 邮箱 <code>3876655271@qq.com</code> / GitHub Issues）：</span></div><div class="note-row"><span>清单编号（如 <strong>B3.5</strong>）与期望 / 实际现象；</span></div><div class="note-row"><span>应用版本（设置 → 关于）与 Windows 版本；</span></div><div class="note-row"><span>词典笔型号与固件版本、连接方式（USB / SSH）；</span></div><div class="note-row"><span>复现步骤、出现频率（必现 / 偶现）；</span></div><div class="note-row"><span>截图或录屏；若是启动 / 安装问题，附 <code>%TEMP%\penmods-installer-boot.log</code> 与安装日志最后几行。</span></div></div>
+</section>
+<section class="sec">
+  <div class="sec-bar"><h2 class="sec-tab">验收口径（全部满足即可认为通过）</h2></div>
+  
+<div class="notes"><div class="acc-row"><span class="acc-num">1</span><span>A 组全部通过：整体浅色胶囊风格统一（白卡片 + 淡青蓝激活态 + B站蓝主色）、导航与顶栏状态正确、窄窗口不破版。</span></div><div class="acc-row"><span class="acc-num">2</span><span>B 组核心项通过：发现 / 搜索可用，任意热门或搜索结果可在线播放（720P 及以下），从播放器能跳下载并解析，720P 能完成下载 / 取消 / 删除，网页版能加载并能把当前视频交给下载页。</span></div><div class="acc-row"><span class="acc-num">3</span><span>C/D 组通过（有真机时）：USB / SSH 至少一种连接方式稳定，已下载视频可推送到笔并在设备上播放，自动推送与目录配置生效。</span></div><div class="acc-row"><span class="acc-num">4</span><span>E1–E5 中至少完成安装、插件、文件管理 / 终端、开启 SSH、OTA 各一条主链路；出现的问题都有编号与复现信息。</span></div></div>
+</section>
+</main>
+<script>
+(function(){
+  var KEY = 'pm-verify-checks-v1';
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  var boxes = document.querySelectorAll('input[data-k]');
+  for (var i = 0; i < boxes.length; i++) {
+    var el = boxes[i];
+    if (saved[el.getAttribute('data-k')]) el.checked = true;
+    el.addEventListener('change', function (ev) {
+      var t = ev.currentTarget;
+      saved[t.getAttribute('data-k')] = t.checked;
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+    });
+  }
+})();
+</script>
+</body>
+</html>

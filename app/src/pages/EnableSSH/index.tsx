@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { AdbManager } from '../../lib/adb';
+import { ConnectPrompt } from '../../components/ConnectPrompt';
 
 // ===================================================================
 // 通过 USB(ADB) 在未装 PenMods 的设备上探测并强制开启 SSH 服务
@@ -181,11 +182,10 @@ export function EnableSSH({ adb, connected, connectionType, onLog, onConnectSSH 
 
   if (!usbReady) {
     return (
-      <div className="bg-white border border-[#e2e8f0] rounded-xl py-16 text-center">
-        <svg className="w-12 h-12 text-[#cbd5e1] mx-auto mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1"><rect x="7" y="2" width="10" height="6" rx="1"/><line x1="12" y1="8" x2="12" y2="14"/><path d="M16 14H8a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1z"/></svg>
-        <p className="text-sm text-[#94a3b8]">请先用 <span className="font-medium text-[#64748b]">USB</span> 连接设备</p>
-        <p className="text-xs text-[#cbd5e1] mt-1">本功能通过 USB(ADB) 引导开启设备的 SSH 服务，开启后即可切换到 SSH 模式</p>
-      </div>
+      <ConnectPrompt
+        title={<>请先用 <span className="font-semibold text-[#00a1d6]">USB</span> 连接设备</>}
+        desc="本功能通过 USB(ADB) 引导开启设备的 SSH 服务，开启后即可切换到 SSH 模式。"
+      />
     );
   }
 
@@ -193,24 +193,24 @@ export function EnableSSH({ adb, connected, connectionType, onLog, onConnectSSH 
     <div className="space-y-6">
       <section className="card">
         <div className="flex items-center gap-2 mb-2">
-          <svg className="w-4 h-4 text-[#64748b]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-          <h2 className="text-sm font-semibold text-[#0f172a]">通过 USB 开启 SSH 服务</h2>
+          <svg className="w-4 h-4 text-[#5e6570]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <h2 className="text-sm font-semibold text-[#38414f]">通过 USB 开启 SSH 服务</h2>
         </div>
-        <p className="text-xs text-[#64748b] mb-4 leading-relaxed">
+        <p className="text-xs text-[#5e6570] mb-4 leading-relaxed">
           适用于<span className="font-medium">未安装 PenMods</span> 的设备：用 USB 连接后，先「探测」看设备 SSH 环境，
           再「一键开启」启动服务并设置 root 密码。开启后切换顶部到 SSH 模式即可使用全部功能。
         </p>
 
         {/* root 密码（可自定义） */}
         <div className="mb-4">
-          <label className="text-[10px] text-[#94a3b8] block mb-1">root 登录密码（开启时写入设备）</label>
+          <label className="text-[10px] text-[#8a92a0] block mb-1">root 登录密码（开启时写入设备）</label>
           <div className="flex gap-2">
             <div className="relative flex-1">
               <input value={password} onChange={e => setPassword(e.target.value)}
                 type={showPw ? 'text' : 'password'} placeholder={DEFAULT_PASSWORD}
-                className="w-full px-3 py-2 text-sm border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb] font-mono pr-9" />
+                className="w-full px-3 py-2 text-sm border border-[#e8ebf1] rounded-xl outline-none focus:border-[#00a1d6] font-mono pr-9" />
               <button type="button" onClick={() => setShowPw(v => !v)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#94a3b8] hover:text-[#0f172a]">
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#8a92a0] hover:text-[#38414f]">
                 {showPw ? (
                   <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
                 ) : (
@@ -219,13 +219,13 @@ export function EnableSSH({ adb, connected, connectionType, onLog, onConnectSSH 
               </button>
             </div>
             <button type="button" onClick={() => setPassword(DEFAULT_PASSWORD)}
-              className="px-3 text-xs text-[#64748b] border border-[#e2e8f0] rounded-lg hover:bg-[#f8fafc] whitespace-nowrap">默认</button>
+              className="px-3 text-xs text-[#5e6570] border border-[#e8ebf1] rounded-xl hover:bg-[#f6f7fb] whitespace-nowrap">默认</button>
           </div>
         </div>
 
         <div className="flex gap-3">
           <button onClick={() => run(PROBE_SCRIPT, 'probing', '探测 SSH 环境…')} disabled={state !== 'idle'}
-            className="flex-1 py-2.5 border border-[#e2e8f0] text-[#0f172a] rounded-lg text-sm font-medium hover:bg-[#f8fafc] disabled:opacity-40 transition-colors flex items-center justify-center gap-2">
+            className="flex-1 py-2.5 border border-[#e8ebf1] text-[#38414f] rounded-xl text-sm font-medium hover:bg-[#f6f7fb] disabled:opacity-40 transition-colors flex items-center justify-center gap-2">
             {state === 'probing' ? (
               <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" opacity="0.3"/><path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round"/></svg>
             ) : (
@@ -234,7 +234,7 @@ export function EnableSSH({ adb, connected, connectionType, onLog, onConnectSSH 
             探测环境（只读）
           </button>
           <button onClick={() => run(enableScript(password || DEFAULT_PASSWORD), 'enabling', '开启 SSH 并设置密码…')} disabled={state !== 'idle'}
-            className="flex-1 py-2.5 bg-[#0f172a] text-white rounded-lg text-sm font-medium hover:bg-[#1e293b] disabled:opacity-40 transition-colors flex items-center justify-center gap-2">
+            className="flex-1 py-2.5 bg-[#00a1d6] text-white rounded-xl text-sm font-medium hover:bg-[#008fc0] disabled:opacity-40 transition-colors flex items-center justify-center gap-2">
             {state === 'enabling' ? (
               <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" opacity="0.3"/><path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round"/></svg>
             ) : (
@@ -247,7 +247,7 @@ export function EnableSSH({ adb, connected, connectionType, onLog, onConnectSSH 
         {/* 开机自启 */}
         <div className="flex gap-3 mt-3">
           <button onClick={() => run(AUTOSTART_SCRIPT, 'autostart', '设置开机自启…')} disabled={state !== 'idle'}
-            className="flex-1 py-2 border border-[#2563eb] text-[#2563eb] rounded-lg text-xs font-medium hover:bg-[#eff6ff] disabled:opacity-40 transition-colors flex items-center justify-center gap-2">
+            className="flex-1 py-2 border border-[#00a1d6] text-[#00a1d6] rounded-xl text-xs font-medium hover:bg-[#e8f6fb] disabled:opacity-40 transition-colors flex items-center justify-center gap-2">
             {state === 'autostart' ? (
               <svg className="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" opacity="0.3"/><path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round"/></svg>
             ) : (
@@ -256,7 +256,7 @@ export function EnableSSH({ adb, connected, connectionType, onLog, onConnectSSH 
             设置开机自启
           </button>
           <button onClick={() => run(REMOVE_AUTOSTART_SCRIPT, 'removing', '取消开机自启…')} disabled={state !== 'idle'}
-            className="px-4 py-2 border border-[#e2e8f0] text-[#64748b] rounded-lg text-xs font-medium hover:bg-[#f8fafc] disabled:opacity-40 transition-colors flex items-center justify-center gap-2">
+            className="px-4 py-2 border border-[#e8ebf1] text-[#5e6570] rounded-xl text-xs font-medium hover:bg-[#f6f7fb] disabled:opacity-40 transition-colors flex items-center justify-center gap-2">
             {state === 'removing' ? (
               <svg className="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" opacity="0.3"/><path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round"/></svg>
             ) : null}
@@ -266,9 +266,9 @@ export function EnableSSH({ adb, connected, connectionType, onLog, onConnectSSH 
 
         {/* 一键连接：自动读设备 IP + 当前密码，直接连 SSH，无需手动配置 */}
         {onConnectSSH && (
-          <div className="mt-4 pt-4 border-t border-[#e2e8f0]">
+          <div className="mt-4 pt-4 border-t border-[#e8ebf1]">
             <button onClick={handleConnectSSH} disabled={state !== 'idle' || connecting}
-              className="w-full py-2.5 bg-[#2563eb] text-white rounded-lg text-sm font-medium hover:bg-[#1d4ed8] disabled:opacity-40 transition-colors flex items-center justify-center gap-2">
+              className="btn btn-primary w-full py-3 text-sm">
               {connecting ? (
                 <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" opacity="0.3"/><path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round"/></svg>
               ) : (
@@ -276,9 +276,9 @@ export function EnableSSH({ adb, connected, connectionType, onLog, onConnectSSH 
               )}
               {connecting ? '连接中…' : '读取设备 IP 并一键连接 SSH'}
             </button>
-            <p className="text-[10px] text-[#94a3b8] mt-1.5 text-center">
+            <p className="text-[10px] text-[#8a92a0] mt-1.5 text-center">
               自动获取设备网络 IP，用上方密码连接，连上后断开 USB 并跳到文件管理
-              {deviceIp && <span className="text-[#64748b]"> · 上次 IP: <span className="font-mono">{deviceIp}</span></span>}
+              {deviceIp && <span className="text-[#5e6570]"> · 上次 IP: <span className="font-mono">{deviceIp}</span></span>}
             </p>
           </div>
         )}
@@ -287,12 +287,12 @@ export function EnableSSH({ adb, connected, connectionType, onLog, onConnectSSH 
         {(port22 !== null || hasSshd !== null) && (
           <div className="flex gap-2 mt-4">
             {hasSshd !== null && (
-              <span className={`text-xs px-2.5 py-1 rounded-full ${hasSshd ? 'bg-[#ecfdf5] text-[#059669]' : 'bg-[#fef2f2] text-[#dc2626]'}`}>
+              <span className={`text-xs px-2.5 py-1 rounded-full ${hasSshd ? 'bg-[#e6fbf3] text-[#0e9f7a]' : 'bg-[#fdeeee] text-[#e05a5a]'}`}>
                 {hasSshd ? '✓ 检测到 sshd (OpenSSH)' : '✗ 未发现 sshd'}
               </span>
             )}
             {port22 !== null && (
-              <span className={`text-xs px-2.5 py-1 rounded-full ${port22 ? 'bg-[#ecfdf5] text-[#059669]' : 'bg-[#fffbeb] text-[#d97706]'}`}>
+              <span className={`text-xs px-2.5 py-1 rounded-full ${port22 ? 'bg-[#e6fbf3] text-[#0e9f7a]' : 'bg-[#fff5e2] text-[#d98a1f]'}`}>
                 {port22 ? '✓ 22 端口监听中' : '22 端口未监听'}
               </span>
             )}
@@ -302,18 +302,18 @@ export function EnableSSH({ adb, connected, connectionType, onLog, onConnectSSH 
         {/* 原始输出 */}
         {output && (
           <div className="mt-4">
-            <div className="text-[10px] text-[#94a3b8] mb-1">设备输出</div>
+            <div className="text-[10px] text-[#8a92a0] mb-1">设备输出</div>
             <pre className="terminal max-h-[360px] overflow-auto text-[11px] whitespace-pre-wrap break-all">{output}</pre>
           </div>
         )}
       </section>
 
-      <div className="text-xs text-[#94a3b8] leading-relaxed px-1">
-        <p className="font-medium text-[#64748b] mb-1">说明</p>
+      <div className="text-xs text-[#8a92a0] leading-relaxed px-1">
+        <p className="font-medium text-[#5e6570] mb-1">说明</p>
         <p>· 设备自带 OpenSSH（sshd + sftp-server + host key 齐全），无需推送二进制。</p>
         <p>· 「一键开启」会重挂载根分区、把 root 密码设为上方输入值、启动 sshd（强制允许 root + 密码登录）。</p>
-        <p>· 密码写入 <code className="bg-[#f1f5f9] px-0.5 rounded">/etc/shadow</code> 持久保存，改密码后重新点「一键开启」即可生效。</p>
-        <p>· 「设置开机自启」写入 <code className="bg-[#f1f5f9] px-0.5 rounded">/etc/init.d/S50sshd</code>，重启后自动拉起 sshd（沿用已设密码）。</p>
+        <p>· 密码写入 <code className="bg-[#f0f8fc] px-0.5 rounded">/etc/shadow</code> 持久保存，改密码后重新点「一键开启」即可生效。</p>
+        <p>· 「设置开机自启」写入 <code className="bg-[#f0f8fc] px-0.5 rounded">/etc/init.d/S50sshd</code>，重启后自动拉起 sshd（沿用已设密码）。</p>
         <p>· 开启后用 SSH 模式连接，主机填设备 IP、端口 22、密码填你设置的值。</p>
       </div>
     </div>

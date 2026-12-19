@@ -99,7 +99,7 @@ export function DetectDevice({
             <div className="text-xs text-yellow-600">如果设备已认证过，可以直接继续安装。点击重试重新认证。</div>
             <button
               onClick={handleConnect}
-              className="mt-2 px-4 py-1.5 text-xs bg-yellow-500 text-white rounded-lg hover:bg-yellow-600"
+              className="mt-2 px-4 py-1.5 text-xs bg-yellow-500 text-white rounded-xl hover:bg-yellow-600"
             >
               重试认证
             </button>

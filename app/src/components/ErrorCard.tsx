@@ -15,7 +15,7 @@ export function ErrorCard({ title = '出错了', message, onRetry, onBack }: Err
         {onRetry && (
           <button
             onClick={onRetry}
-            className="px-5 py-2 bg-red-500 text-white rounded-lg text-sm font-medium hover:bg-red-600 transition-colors"
+            className="px-5 py-2 bg-red-500 text-white rounded-xl text-sm font-medium hover:bg-red-600 transition-colors"
           >
             重试
           </button>
@@ -23,7 +23,7 @@ export function ErrorCard({ title = '出错了', message, onRetry, onBack }: Err
         {onBack && (
           <button
             onClick={onBack}
-            className="px-5 py-2 bg-white text-slate-600 rounded-lg text-sm font-medium border border-slate-300 hover:bg-slate-50 transition-colors"
+            className="px-5 py-2 bg-white text-slate-600 rounded-xl text-sm font-medium border border-slate-300 hover:bg-slate-50 transition-colors"
           >
             返回
           </button>

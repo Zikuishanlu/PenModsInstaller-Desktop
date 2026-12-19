@@ -30,7 +30,7 @@ export function Complete({ deviceInfo, onRestart }: CompleteProps) {
               ['🔦', '手电筒'],
               ['🔐', '安全锁'],
             ].map(([icon, name]) => (
-              <div key={name} className="flex items-center gap-2 p-2 rounded-lg bg-slate-50">
+              <div key={name} className="flex items-center gap-2 p-2 rounded-xl bg-slate-50">
                 <span>{icon}</span>
                 <span className="text-slate-600">{name}</span>
               </div>

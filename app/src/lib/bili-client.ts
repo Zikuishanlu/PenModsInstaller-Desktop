@@ -5,10 +5,16 @@
  * `window.penmodsDesktop.bili` 不存在，页面应给出「请用桌面端」的提示而不是崩掉。
  */
 import type {
+  BiliFeedItem,
+  BiliFeedResult,
+  BiliHotword,
   BiliLocalItem,
   BiliPlayInfo,
   BiliProgressEvent,
   BiliQuality,
+  BiliRelatedResult,
+  BiliSearchResult,
+  BiliStreamInfo,
   BiliTaskPhase,
   BiliVideoInfo,
 } from './bilibili';
@@ -29,4 +35,7 @@ export function requireBili(): BiliBridge {
   return b;
 }
 
-export type { BiliLocalItem, BiliPlayInfo, BiliProgressEvent, BiliQuality, BiliTaskPhase, BiliVideoInfo };
+export type {
+  BiliFeedItem, BiliFeedResult, BiliHotword, BiliLocalItem, BiliPlayInfo, BiliProgressEvent,
+  BiliQuality, BiliRelatedResult, BiliSearchResult, BiliStreamInfo, BiliTaskPhase, BiliVideoInfo,
+};

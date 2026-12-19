@@ -112,7 +112,7 @@ async function createWindow() {
     height: 860,
     minWidth: 960,
     minHeight: 640,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#e6f1ff',
     title: 'PenMods 安装器',
     autoHideMenuBar: true,
     show: false,
@@ -219,4 +219,5 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   try { localServer && localServer.server.close(); } catch { /* noop */ }
+  try { require('./bili.cjs').closeMediaServer?.(); } catch { /* noop */ }
 });

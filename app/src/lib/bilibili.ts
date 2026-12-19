@@ -278,6 +278,111 @@ export function normalizePlayInfo(json: any): BiliPlayInfo {
 
 // ───────────────────────── 杂项 ─────────────────────────
 
+// ───────────────────────── 发现 / 搜索 / 播放 ─────────────────────────
+
+/** 热门推荐 / 搜索 / 相关推荐共用的条目结构（与主进程 normalizeFeedItem 对应） */
+export interface BiliFeedItem {
+  bvid: string;
+  cid: number;
+  title: string;
+  pic: string;
+  ownerName: string;
+  /** 秒 */
+  duration: number;
+  play: number;
+  danmaku: number;
+  pubdate: number;
+  /** 推荐理由角标，如「百万播放」 */
+  reason: string;
+  desc: string;
+}
+
+export interface BiliFeedResult {
+  items: BiliFeedItem[];
+  page: number;
+  hasMore: boolean;
+}
+
+export interface BiliSearchResult extends BiliFeedResult {
+  numPages: number;
+}
+
+export interface BiliRelatedResult {
+  items: BiliFeedItem[];
+}
+
+export interface BiliHotword {
+  keyword: string;
+  show: string;
+}
+
+/** 原生播放流信息（`url` 是仅本机可访问的回环地址；不可播时为空串） */
+export interface BiliStreamInfo {
+  url: string;
+  mode: 'durl' | 'dash';
+  quality: number;
+  accept: number[];
+  size: number;
+  segments: number;
+  playable: boolean;
+}
+
+/** 网页播放器最高支持 720P（1080P 是 DASH 双轨，需下载后合并） */
+export const PLAY_MAX_QN: BiliQuality = 64;
+
+/** B站 网页播放器里的清晰度叫法 */
+export const PLAY_QUALITY_LABEL: Record<BiliQuality, string> = {
+  16: '流畅 360P',
+  32: '清晰 480P',
+  64: '高清 720P',
+  80: '超清 1080P',
+  112: '高码率 1080P+',
+};
+
+export function playQualityLabel(qn: number): string {
+  return isBiliQuality(qn) ? PLAY_QUALITY_LABEL[qn] : `qn${qn}`;
+}
+
+/** 12345 → 1.2万；123456789 → 1.2亿 */
+export function formatCount(n: number): string {
+  const v = Number(n) || 0;
+  if (v >= 1e8) return `${(v / 1e8).toFixed(1).replace(/\.0$/, '')}亿`;
+  if (v >= 1e4) return `${(v / 1e4).toFixed(1).replace(/\.0$/, '')}万`;
+  return String(Math.max(0, Math.round(v)));
+}
+
+/** 秒级时间戳 → `YYYY-MM-DD`（本地时区） */
+export function formatDate(ts: number): string {
+  if (!ts) return '';
+  const d = new Date(ts * 1000);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** 发现流条目 → 视频详情（用于打开播放器前先占位；完整分P信息由 bili.info 补全） */
+export function feedItemToInfo(item: BiliFeedItem): BiliVideoInfo {
+  return {
+    bvid: item.bvid,
+    aid: 0,
+    title: item.title,
+    pic: item.pic,
+    ownerName: item.ownerName,
+    duration: item.duration,
+    pages: [{ page: 1, cid: item.cid, part: 'P1', duration: item.duration }],
+  };
+}
+
+/** B站 视频播放页地址 */
+export function biliVideoUrl(bvid: string, page = 1): string {
+  return `https://www.bilibili.com/video/${bvid}${page > 1 ? `?p=${page}` : ''}`;
+}
+
+/** 只允许把 B站 的图片/链接交给渲染层（防止异常数据当外链打开） */
+export function isBiliPic(url: string): boolean {
+  return /^https:\/\/([a-z0-9-]+\.)*(hdslb\.com|bilibili\.com)\//i.test(String(url || ''));
+}
+
 /** 秒 → `12:34` / `1:02:03` */
 export function formatDuration(sec: number): string {
   const total = Math.max(0, Math.round(Number(sec) || 0));

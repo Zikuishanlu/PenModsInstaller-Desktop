@@ -14,6 +14,7 @@ import { useUpload } from './hooks/useUpload';
 import { useUploadSFTP } from './hooks/useUploadSFTP';
 import { usePreview } from './hooks/usePreview';
 import { sftpReadFile } from '../../lib/ssh';
+import { ConnectPrompt } from '../../components/ConnectPrompt';
 
 // Components
 import { ToolBar } from './components/ToolBar';
@@ -50,23 +51,23 @@ const ListHeader = React.memo(function ListHeader({
 }: ListHeaderProps) {
   const allSelected = selectedNames.size === entryCount && entryCount > 0;
   return (
-    <div className="flex items-center px-4 py-2.5 bg-[#f8fafc] border-b border-[#e2e8f0] text-xs text-[#64748b] font-medium select-none">
+    <div className="flex items-center px-4 py-2.5 bg-[#f6f7fb] border-b border-[#e8ebf1] text-xs text-[#5e6570] font-medium select-none">
       <span className="w-8 flex items-center flex-shrink-0">
         {multiSelect && (
-          <span className={`w-4 h-4 rounded border-2 flex items-center justify-center text-[10px] cursor-pointer ${allSelected ? 'bg-[#2563eb] border-[#2563eb] text-white' : 'border-[#cbd5e1]'}`}
+          <span className={`w-4 h-4 rounded border-2 flex items-center justify-center text-[10px] cursor-pointer ${allSelected ? 'bg-[#00a1d6] border-[#00a1d6] text-white' : 'border-[#b4bbc7]'}`}
             onClick={allSelected ? onClearSelection : onSelectAll}>
             {allSelected ? '✓' : ''}
           </span>
         )}
       </span>
-      <span className="flex-1 cursor-pointer hover:text-[#0f172a] flex items-center" onClick={() => onSort('name')}>
-        名称 {sortField === 'name' && <span className="text-[#2563eb] ml-0.5">{sortAsc ? '↑' : '↓'}</span>}
+      <span className="flex-1 cursor-pointer hover:text-[#38414f] flex items-center" onClick={() => onSort('name')}>
+        名称 {sortField === 'name' && <span className="text-[#00a1d6] ml-0.5">{sortAsc ? '↑' : '↓'}</span>}
       </span>
-      <span className="w-20 text-right cursor-pointer hover:text-[#0f172a] flex items-center justify-end" onClick={() => onSort('size')}>
-        大小 {sortField === 'size' && <span className="text-[#2563eb] ml-0.5">{sortAsc ? '↑' : '↓'}</span>}
+      <span className="w-20 text-right cursor-pointer hover:text-[#38414f] flex items-center justify-end" onClick={() => onSort('size')}>
+        大小 {sortField === 'size' && <span className="text-[#00a1d6] ml-0.5">{sortAsc ? '↑' : '↓'}</span>}
       </span>
-      <span className="w-28 text-right cursor-pointer hover:text-[#0f172a] hidden sm:flex items-center justify-end" onClick={() => onSort('date')}>
-        修改时间 {sortField === 'date' && <span className="text-[#2563eb] ml-0.5">{sortAsc ? '↑' : '↓'}</span>}
+      <span className="w-28 text-right cursor-pointer hover:text-[#38414f] hidden sm:flex items-center justify-end" onClick={() => onSort('date')}>
+        修改时间 {sortField === 'date' && <span className="text-[#00a1d6] ml-0.5">{sortAsc ? '↑' : '↓'}</span>}
       </span>
       <span className="w-8" />
     </div>
@@ -169,10 +170,10 @@ export function FileManager({ adb, onLog, connected, connectionType = 'usb' }: F
   // ── 未连接 ──
   if (!connected) {
     return (
-      <div className="bg-white border border-[#e2e8f0] rounded-xl py-16 text-center">
-        <svg className="w-12 h-12 text-[#cbd5e1] mx-auto mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-        <p className="text-sm text-[#94a3b8]">请先在顶部连接设备</p>
-      </div>
+      <ConnectPrompt
+        title="请先在顶部连接设备"
+        desc="连接词典笔后，可以在这里浏览、上传、下载和管理设备上的文件。"
+      />
     );
   }
 
@@ -221,9 +222,9 @@ export function FileManager({ adb, onLog, connected, connectionType = 'usb' }: F
         )}
 
         {state.error && (
-          <div className="px-4 py-2 bg-[#fef2f2] border border-[#fecaca] rounded-xl text-xs text-[#dc2626] flex items-center gap-2">
+          <div className="px-4 py-2 bg-[#fdeeee] border border-[#f6d5d5] rounded-xl text-xs text-[#e05a5a] flex items-center gap-2">
             <span>⚠</span> {state.error}
-            <button onClick={() => loadDir(state.path)} className="ml-auto text-[#2563eb] hover:underline">重试</button>
+            <button onClick={() => loadDir(state.path)} className="ml-auto text-[#00a1d6] hover:underline">重试</button>
           </div>
         )}
 
@@ -233,11 +234,11 @@ export function FileManager({ adb, onLog, connected, connectionType = 'usb' }: F
         )}
 
         {state.processing && (
-          <div className="flex items-center gap-3 px-4 py-2.5 bg-[#eff6ff] border border-[#bfdbfe] rounded-xl text-sm">
-            <svg className="w-4 h-4 text-[#2563eb] animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <div className="flex items-center gap-3 px-4 py-2.5 bg-[#e8f6fb] border border-[#bfe6f5] rounded-xl text-sm">
+            <svg className="w-4 h-4 text-[#00a1d6] animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="10" opacity="0.3"/><path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round"/>
             </svg>
-            <span className="text-[#1e40af]">{state.processing}</span>
+            <span className="text-[#007fae]">{state.processing}</span>
           </div>
         )}
 
@@ -247,7 +248,7 @@ export function FileManager({ adb, onLog, connected, connectionType = 'usb' }: F
             onCancel={() => { dispatch({ type: 'SET_SHOW_NEW_DIR', show: false }); setNewDirName(''); }} />
         )}
 
-        <div ref={listRef} className="relative bg-white border border-[#e2e8f0] rounded-xl overflow-hidden"
+        <div ref={listRef} className="relative bg-white border border-[#e8ebf1] rounded-xl overflow-hidden"
           onContextMenu={e => e.preventDefault()}
           onDragOver={e => { e.preventDefault(); dispatch({ type: 'SET_DRAG_OVER', over: true }); }}
           onDragLeave={e => { if (!listRef.current?.contains(e.relatedTarget as Node)) dispatch({ type: 'SET_DRAG_OVER', over: false }); }}
@@ -255,8 +256,8 @@ export function FileManager({ adb, onLog, connected, connectionType = 'usb' }: F
           {state.dragOver && (
             <div className="drag-overlay">
               <div className="text-center pointer-events-none">
-                <svg className="w-10 h-10 text-[#2563eb] mx-auto mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                <p className="text-sm font-medium text-[#2563eb]">松开以上传文件</p>
+                <svg className="w-10 h-10 text-[#00a1d6] mx-auto mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <p className="text-sm font-medium text-[#00a1d6]">松开以上传文件</p>
               </div>
             </div>
           )}

@@ -13,13 +13,13 @@ export function FileIcon({ name, isDir, size = 'md' }: { name: string; isDir: bo
     case 'folder':
       return <svg className={`${cls} flex-shrink-0`} viewBox="0 0 24 24" fill="#eab308" stroke="#eab308" strokeWidth="1"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>;
     case 'binary':
-      return <svg className={`${cls} flex-shrink-0`} viewBox="0 0 24 24" {...dflt} stroke="#6366f1"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="9" y1="6" x2="15" y2="6"/></svg>;
+      return <svg className={`${cls} flex-shrink-0`} viewBox="0 0 24 24" {...dflt} stroke="#00a1d6"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="9" y1="6" x2="15" y2="6"/></svg>;
     case 'script':
       return <svg className={`${cls} flex-shrink-0`} viewBox="0 0 24 24" {...dflt} stroke="#10b981"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>;
     case 'archive':
       return <svg className={`${cls} flex-shrink-0`} viewBox="0 0 24 24" {...dflt} stroke="#f59e0b"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><line x1="10" y1="12" x2="14" y2="12"/></svg>;
     case 'text':
-      return <svg className={`${cls} flex-shrink-0`} viewBox="0 0 24 24" {...dflt} stroke="#94a3b8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/></svg>;
+      return <svg className={`${cls} flex-shrink-0`} viewBox="0 0 24 24" {...dflt} stroke="#8a92a0"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/></svg>;
     case 'code':
       return <svg className={`${cls} flex-shrink-0`} viewBox="0 0 24 24" {...dflt} stroke="#8b5cf6"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/><line x1="12" y1="2" x2="12" y2="22"/></svg>;
     case 'image':
@@ -31,7 +31,7 @@ export function FileIcon({ name, isDir, size = 'md' }: { name: string; isDir: bo
     case 'pdf':
       return <svg className={`${cls} flex-shrink-0`} viewBox="0 0 24 24" {...dflt} stroke="#ef4444"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15h6"/><path d="M12 12v6"/></svg>;
     default:
-      return <svg className={`${cls} flex-shrink-0`} viewBox="0 0 24 24" {...dflt} stroke="#64748b"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>;
+      return <svg className={`${cls} flex-shrink-0`} viewBox="0 0 24 24" {...dflt} stroke="#5e6570"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>;
   }
 }
 

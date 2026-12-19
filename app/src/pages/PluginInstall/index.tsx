@@ -8,6 +8,7 @@ import {
   type PluginPackage, type PluginMeta,
 } from '../../lib/plugin-install';
 import { IconPackage, IconUpload, IconCheck, IconRefresh } from '../../components/icons';
+import { ConnectPrompt } from '../../components/ConnectPrompt';
 
 export interface PluginInstallProps {
   adb: AdbManager | null;
@@ -161,10 +162,10 @@ export function PluginInstall({ adb, connected, connectionType, onLog }: PluginI
   // ── 未连接 ──
   if (!connected) {
     return (
-      <div className="bg-white border border-[#e2e8f0] rounded-xl py-16 text-center">
-        <svg className="w-12 h-12 text-[#cbd5e1] mx-auto mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
-        <p className="text-sm text-[#94a3b8]">请先在顶部连接设备</p>
-      </div>
+      <ConnectPrompt
+        title="请先在顶部连接设备"
+        desc="连上词典笔后，可以在这里上传 ZIP 或选择已解压的插件文件夹，一键安装到设备。"
+      />
     );
   }
 
@@ -173,31 +174,31 @@ export function PluginInstall({ adb, connected, connectionType, onLog }: PluginI
       {/* ===== 来源选择 ===== */}
       <section className="card">
         <div className="flex items-center gap-2 mb-4">
-          <IconPackage className="w-4 h-4 text-[#64748b]" />
-          <h2 className="text-sm font-semibold text-[#0f172a]">选择插件来源</h2>
+          <IconPackage className="w-4 h-4 text-[#5e6570]" />
+          <h2 className="text-sm font-semibold text-[#38414f]">选择插件来源</h2>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           {/* ZIP 上传 */}
           <div className="dropzone cursor-pointer" onClick={() => zipRef.current?.click()}>
             <input ref={zipRef} type="file" accept=".zip" className="hidden" onChange={handleZip} />
-            <IconUpload className="w-8 h-8 text-[#94a3b8] mx-auto mb-2" />
-            <p className="text-sm text-[#64748b] font-medium">上传 ZIP</p>
-            <p className="text-xs text-[#94a3b8] mt-1">压缩插件包</p>
+            <IconUpload className="w-8 h-8 text-[#8a92a0] mx-auto mb-2" />
+            <p className="text-sm text-[#5e6570] font-medium">上传 ZIP</p>
+            <p className="text-xs text-[#8a92a0] mt-1">压缩插件包</p>
           </div>
 
           {/* 文件夹选择 */}
           <div className="dropzone cursor-pointer" onClick={() => folderRef.current?.click()}>
             <input ref={folderRef} type="file" className="hidden" {...({webkitdirectory: ''} as any)} onChange={handleFolder} />
-            <svg className="w-8 h-8 text-[#94a3b8] mx-auto mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-            <p className="text-sm text-[#64748b] font-medium">选择文件夹</p>
-            <p className="text-xs text-[#94a3b8] mt-1">已解压的插件目录</p>
+            <svg className="w-8 h-8 text-[#8a92a0] mx-auto mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <p className="text-sm text-[#5e6570] font-medium">选择文件夹</p>
+            <p className="text-xs text-[#8a92a0] mt-1">已解压的插件目录</p>
           </div>
         </div>
 
         {/* 加载中 */}
         {loading && (
-          <div className="flex items-center gap-2 mt-4 text-xs text-[#2563eb]">
+          <div className="flex items-center gap-2 mt-4 text-xs text-[#00a1d6]">
             <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="10" opacity="0.3"/><path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round"/>
             </svg>
@@ -207,7 +208,7 @@ export function PluginInstall({ adb, connected, connectionType, onLog }: PluginI
 
         {/* 错误 */}
         {error && (
-          <div className="mt-4 px-4 py-2.5 bg-[#fef2f2] border border-[#fecaca] rounded-xl text-xs text-[#dc2626] flex items-center gap-2">
+          <div className="mt-4 px-4 py-2.5 bg-[#fdeeee] border border-[#f6d5d5] rounded-xl text-xs text-[#e05a5a] flex items-center gap-2">
             <span>⚠</span> {error}
           </div>
         )}
@@ -217,41 +218,41 @@ export function PluginInstall({ adb, connected, connectionType, onLog }: PluginI
       {loadedPlugin && (
         <section className="card">
           <div className="flex items-center gap-2 mb-4">
-            <IconCheck className="w-4 h-4 text-[#059669]" />
-            <h2 className="text-sm font-semibold text-[#0f172a]">待安装插件</h2>
-            <button onClick={clearLoaded} className="ml-auto text-xs text-[#94a3b8] hover:text-[#64748b]">清除</button>
+            <IconCheck className="w-4 h-4 text-[#0e9f7a]" />
+            <h2 className="text-sm font-semibold text-[#38414f]">待安装插件</h2>
+            <button onClick={clearLoaded} className="ml-auto text-xs text-[#8a92a0] hover:text-[#5e6570]">清除</button>
           </div>
 
-          <div className="flex gap-4 p-4 bg-[#f8fafc] rounded-xl">
+          <div className="flex gap-4 p-4 bg-[#f6f7fb] rounded-xl">
             {/* 图标 */}
-            <div className="w-16 h-16 bg-white rounded-xl border border-[#e2e8f0] flex items-center justify-center flex-shrink-0 overflow-hidden">
+            <div className="w-16 h-16 bg-white rounded-xl border border-[#e8ebf1] flex items-center justify-center flex-shrink-0 overflow-hidden">
               {loadedPlugin.iconData ? (
                 <img src={URL.createObjectURL(new Blob([loadedPlugin.iconData as BlobPart]))} alt={loadedPlugin.name}
                   className="w-full h-full object-contain" onLoad={e => URL.revokeObjectURL((e.target as HTMLImageElement).src)} />
               ) : (
-                <svg className="w-8 h-8 text-[#94a3b8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                <svg className="w-8 h-8 text-[#8a92a0]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
               )}
             </div>
 
             {/* 元信息 */}
             <div className="flex-1 min-w-0">
-              <h3 className="text-base font-semibold text-[#0f172a]">{loadedPlugin.meta.name || loadedPlugin.name}
-                <span className="text-xs font-normal text-[#64748b] ml-2">v{loadedPlugin.meta.version || '?'}</span>
+              <h3 className="text-base font-semibold text-[#38414f]">{loadedPlugin.meta.name || loadedPlugin.name}
+                <span className="text-xs font-normal text-[#5e6570] ml-2">v{loadedPlugin.meta.version || '?'}</span>
               </h3>
               {loadedPlugin.meta.author && (
-                <p className="text-xs text-[#64748b] mt-0.5">作者: {loadedPlugin.meta.author}</p>
+                <p className="text-xs text-[#5e6570] mt-0.5">作者: {loadedPlugin.meta.author}</p>
               )}
               {loadedPlugin.meta.description && (
-                <p className="text-xs text-[#94a3b8] mt-1 line-clamp-2">{loadedPlugin.meta.description}</p>
+                <p className="text-xs text-[#8a92a0] mt-1 line-clamp-2">{loadedPlugin.meta.description}</p>
               )}
-              <p className="text-xs text-[#94a3b8] mt-1">{loadedPlugin.files.length} 个文件</p>
+              <p className="text-xs text-[#8a92a0] mt-1">{loadedPlugin.files.length} 个文件</p>
             </div>
           </div>
 
           {/* 安装进度 */}
           {installProgress && (
             <div className="mt-4">
-              <div className="flex justify-between text-xs text-[#64748b] mb-1.5">
+              <div className="flex justify-between text-xs text-[#5e6570] mb-1.5">
                 <span>安装中… [{installProgress.done}/{installProgress.total}]</span>
                 <span>{Math.round((installProgress.done / installProgress.total) * 100)}%</span>
               </div>
@@ -264,14 +265,14 @@ export function PluginInstall({ adb, connected, connectionType, onLog }: PluginI
           {/* 安装按钮 */}
           {!installing && !installDone && (
             <button onClick={handleInstall}
-              className="mt-4 w-full py-2.5 bg-[#0f172a] text-white rounded-lg text-sm font-medium hover:bg-[#1e293b] transition-colors flex items-center justify-center gap-2">
+              className="btn btn-primary mt-4 w-full py-3 text-sm">
               <IconPackage className="w-4 h-4" />
               安装到设备
             </button>
           )}
 
           {installing && (
-            <div className="mt-4 flex items-center gap-2 px-4 py-2.5 bg-[#eff6ff] border border-[#bfdbfe] rounded-xl text-sm text-[#1e40af]">
+            <div className="mt-4 flex items-center gap-2 px-4 py-2.5 bg-[#e8f6fb] border border-[#bfe6f5] rounded-xl text-sm text-[#007fae]">
               <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="12" cy="12" r="10" opacity="0.3"/><path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round"/>
               </svg>
@@ -280,7 +281,7 @@ export function PluginInstall({ adb, connected, connectionType, onLog }: PluginI
           )}
 
           {installDone && (
-            <div className="mt-4 px-4 py-2.5 bg-[#ecfdf5] border border-[#a7f3d0] rounded-xl text-sm text-[#059669] flex items-center gap-2">
+            <div className="mt-4 px-4 py-2.5 bg-[#e6fbf3] border border-[#b3ecd9] rounded-xl text-sm text-[#0e9f7a] flex items-center gap-2">
               <IconCheck className="w-4 h-4" />
               安装完成！打开词典笔的「插件管理」即可看到。
             </div>
@@ -291,15 +292,15 @@ export function PluginInstall({ adb, connected, connectionType, onLog }: PluginI
       {/* ===== 已安装的插件 ===== */}
       <section className="card">
         <div className="flex items-center gap-2 mb-4">
-          <svg className="w-4 h-4 text-[#64748b]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
-          <h2 className="text-sm font-semibold text-[#0f172a]">已安装</h2>
-          <button onClick={loadInstalled} className="ml-auto text-xs text-[#94a3b8] hover:text-[#64748b] flex items-center gap-1">
+          <svg className="w-4 h-4 text-[#5e6570]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
+          <h2 className="text-sm font-semibold text-[#38414f]">已安装</h2>
+          <button onClick={loadInstalled} className="ml-auto text-xs text-[#8a92a0] hover:text-[#5e6570] flex items-center gap-1">
             <IconRefresh className="w-3 h-3" /> 刷新
           </button>
         </div>
 
         {installedLoading ? (
-          <div className="flex items-center gap-2 py-4 text-xs text-[#64748b]">
+          <div className="flex items-center gap-2 py-4 text-xs text-[#5e6570]">
             <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="10" opacity="0.3"/><path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round"/>
             </svg>
@@ -307,24 +308,24 @@ export function PluginInstall({ adb, connected, connectionType, onLog }: PluginI
           </div>
         ) : installedList.length === 0 ? (
           <div className="py-8 text-center">
-            <svg className="w-8 h-8 text-[#cbd5e1] mx-auto mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
-            <p className="text-sm text-[#94a3b8]">暂无已安装的插件</p>
-            <p className="text-xs text-[#cbd5e1] mt-1">选择上方 ZIP 或文件夹进行安装</p>
+            <svg className="w-8 h-8 text-[#b4bbc7] mx-auto mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
+            <p className="text-sm text-[#8a92a0]">暂无已安装的插件</p>
+            <p className="text-xs text-[#b4bbc7] mt-1">选择上方 ZIP 或文件夹进行安装</p>
           </div>
         ) : (
           <div className="space-y-1">
             {installedList.map(p => (
-              <div key={p.name} className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-[#f8fafc] transition-colors">
-                <div className="w-8 h-8 bg-[#f1f5f9] rounded-lg flex items-center justify-center flex-shrink-0">
-                  <svg className="w-4 h-4 text-[#64748b]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+              <div key={p.name} className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-[#f6f7fb] transition-colors">
+                <div className="w-8 h-8 bg-[#f0f8fc] rounded-xl flex items-center justify-center flex-shrink-0">
+                  <svg className="w-4 h-4 text-[#5e6570]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <span className="text-sm font-medium text-[#0f172a]">{p.meta.name || p.name}</span>
-                  <span className="text-xs text-[#64748b] ml-2">v{p.meta.version || '?'}</span>
-                  {p.meta.author && <span className="text-xs text-[#94a3b8] ml-2">· {p.meta.author}</span>}
+                  <span className="text-sm font-medium text-[#38414f]">{p.meta.name || p.name}</span>
+                  <span className="text-xs text-[#5e6570] ml-2">v{p.meta.version || '?'}</span>
+                  {p.meta.author && <span className="text-xs text-[#8a92a0] ml-2">· {p.meta.author}</span>}
                 </div>
                 <button onClick={() => handleUninstall(p.name)}
-                  className="px-2.5 py-1 text-xs border border-[#e2e8f0] text-[#dc2626] rounded-lg hover:bg-[#fef2f2] transition-colors flex-shrink-0">
+                  className="px-2.5 py-1 text-xs border border-[#e8ebf1] text-[#e05a5a] rounded-xl hover:bg-[#fdeeee] transition-colors flex-shrink-0">
                   卸载
                 </button>
               </div>

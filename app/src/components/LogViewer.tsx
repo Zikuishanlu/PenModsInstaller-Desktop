@@ -17,7 +17,7 @@ export function LogViewer({ lines, maxHeight = '200px' }: LogViewerProps) {
   return (
     <div
       ref={containerRef}
-      className="bg-slate-900 text-green-400 rounded-lg p-3 overflow-y-auto font-mono text-xs leading-5"
+      className="bg-slate-900 text-green-400 rounded-xl p-3 overflow-y-auto font-mono text-xs leading-5"
       style={{ maxHeight }}
     >
       {lines.length === 0 ? (

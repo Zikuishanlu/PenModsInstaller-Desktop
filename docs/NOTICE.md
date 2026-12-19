@@ -57,6 +57,15 @@ GPL-3.0 给了你四件事：
 5. **移除**：上游的 Node 服务端 `server.mjs` / `proxy.mjs` / 部署脚本（由 Electron 主进程内的服务替代）；
    上游单元测试（`src/**/__tests__`）保留在源码中但未纳入构建。
 
+6. **界面视觉改版与视频模块重做**（2026-12-19）：
+   - 全应用界面统一为浅色胶囊风（冷白浅底 + 纯白圆角卡片 + 淡青蓝激活胶囊，主色 #00a1d6 / 激活态 #ccecf7），重写设计变量与共用组件样式（`app/src/index.css` 及各页面）；
+   - 重做「视频」页（`app/src/pages/VideoDownload/`、`app/src/components/BiliBrowser.tsx`）：
+     新增发现流、WBI 签名搜索、相关推荐、热搜词、原生 `<video>` 播放（主进程 `/api/bili-stream` 回环代理，
+     只代理刚由 playurl 解析出的 B站 CDN 直链并转发 Range）、重新设计的下载队列与网页版工具栏；
+   - 扩展 `app/electron/bili.cjs`、`preload.cjs`、`src/lib/bilibili.ts`、`src/desktop.d.ts`，
+     并在 `app/tests/smoke.mjs` 补充对应纯函数用例。
+   - 视频数据来自 B站 公开 Web 接口（`api.bilibili.com`、`s.search.bilibili.com`），页面资源与视频版权归 B站 及原作者所有。
+
 未修改的部分：`app/src/lib/{adb,device,ssh,files,plugin-install,steps,youdaoxt,credential-store}.ts`
 的设备通信逻辑与各安装向导页面、`app/public/files/**` 里首次安装用的 `patch.sh` / `misc/` / `CA.zip`。
 

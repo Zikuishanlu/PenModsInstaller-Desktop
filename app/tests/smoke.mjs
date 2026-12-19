@@ -580,6 +580,32 @@ await attempt('画质打标与时长格式化', () => {
   return true;
 });
 
+await attempt('发现流工具：播放量 / 日期 / 清晰度叫法 / 播放页地址', () => {
+  if (biliLib.formatCount(999) !== '999') return 'formatCount 999: ' + biliLib.formatCount(999);
+  if (biliLib.formatCount(12345) !== '1.2万') return 'formatCount 1.2万: ' + biliLib.formatCount(12345);
+  if (biliLib.formatCount(120000) !== '12万') return 'formatCount 12万: ' + biliLib.formatCount(120000);
+  if (biliLib.formatCount(123456789) !== '1.2亿') return 'formatCount 亿: ' + biliLib.formatCount(123456789);
+  const ts = Math.floor(new Date(2026, 11, 19, 12, 0, 0).getTime() / 1000);
+  if (biliLib.formatDate(ts) !== '2026-12-19') return 'formatDate: ' + biliLib.formatDate(ts);
+  if (biliLib.formatDate(0) !== '') return 'formatDate 0 应为空';
+  if (biliLib.playQualityLabel(64) !== '高清 720P') return 'playQualityLabel 64: ' + biliLib.playQualityLabel(64);
+  if (biliLib.playQualityLabel(80) !== '超清 1080P') return 'playQualityLabel 80';
+  if (biliLib.biliVideoUrl('BV1GJ411x7h7') !== 'https://www.bilibili.com/video/BV1GJ411x7h7') return 'videoUrl p1';
+  if (biliLib.biliVideoUrl('BV1GJ411x7h7', 3) !== 'https://www.bilibili.com/video/BV1GJ411x7h7?p=3') return 'videoUrl p3';
+  if (!biliLib.isBiliPic('https://i0.hdslb.com/bfs/archive/a.jpg')) return 'isBiliPic 应接受 hdslb';
+  if (biliLib.isBiliPic('https://evil.example.com/a.jpg')) return 'isBiliPic 应拒绝站外图';
+  if (biliLib.isBiliPic('http://i0.hdslb.com/a.jpg')) return 'isBiliPic 只接受 https';
+  return true;
+});
+
+await attempt('发现流条目转详情：分P 用条目 cid 占位', () => {
+  const info = biliLib.feedItemToInfo({
+    bvid: 'BV1GJ411x7h7', cid: 137649199, title: '测试', pic: 'https://i0.hdslb.com/a.jpg',
+    ownerName: 'UP', duration: 213, play: 1, danmaku: 0, pubdate: 0, reason: '', desc: '',
+  });
+  return info.bvid === 'BV1GJ411x7h7' && info.pages[0].cid === 137649199 && info.duration === 213 ? true : JSON.stringify(info);
+});
+
 await attempt('错误翻译：-404 / -403 / 断网', () => {
   if (biliLib.friendlyBiliError(-404, '啥') !== '视频不存在或已删除') return '404: ' + biliLib.friendlyBiliError(-404, '啥');
   if (!/SESSDATA/.test(biliLib.friendlyBiliError(-403, ''))) return '403: ' + biliLib.friendlyBiliError(-403, '');
@@ -631,6 +657,18 @@ if (!fs.existsSync(path.join(distDir, 'index.html'))) {
   await attempt('畸形 URL 编码 → 400', async () => (await get('/%E0%A4%A')).status === 400);
   await attempt('路径穿越 → 拒绝', async () => [403, 404].includes((await get('/..%2f..%2fpackage.json')).status));
   await attempt('/api/dl 非白名单 → 403', async () => (await get('/api/dl?url=' + encodeURIComponent('https://evil.example.com/x'))).status === 403);
+  await attempt('媒体流：无效 ticket → 404', async () => (await get('/api/bili-stream?k=deadbeef')).status === 404);
+  await attempt('媒体流：只接受 GET/HEAD → 405', async () => {
+    const http = await import('node:http');
+    return await new Promise((resolve) => {
+      const rq = http.request({ host: '127.0.0.1', port, path: '/api/bili-stream?k=x', method: 'POST' }, (res) => {
+        res.resume();
+        resolve(res.statusCode === 405 ? true : 'status=' + res.statusCode);
+      });
+      rq.on('error', (e) => resolve('error: ' + e.message));
+      rq.end();
+    });
+  });
   await attempt('/api/gh 缺参数 → 400', async () => (await get('/api/gh')).status === 400);
   await attempt('WS 外部 Origin 被拒', async () => {
     return await new Promise((resolve) => {

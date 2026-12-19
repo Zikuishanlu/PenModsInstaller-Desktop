@@ -1,6 +1,6 @@
 # PenMods 安装器（桌面版）
 
-把 [PenMods 网页版安装器](https://pen.skdkzzx.dpdns.org/) 做成 Windows 桌面程序，在原版基础上新增侧边栏布局、插件市场、OTA 更新、B站视频页与设置页。
+把 [PenMods 网页版安装器](https://pen.skdkzzx.dpdns.org/) 做成 Windows 桌面程序，在原版基础上新增侧边栏布局、插件市场、OTA 更新、B站视频页与设置页。整体界面采用清爽的浅色胶囊风格（冷白浅底 + 白色胶囊容器 + 淡青蓝激活态，主色 B站蓝 #00a1d6）；视频页（Bili 放映厅）把发现、播放、下载与网页版自然地整合在同一套界面里。
 
 ![主界面](docs/screenshots/sidebar.png)
 
@@ -22,19 +22,23 @@
 | 插件市场 | 插件安装 → 插件市场 | 浏览内置清单，一键安装 |
 | 本地插件安装、终端、文件管理、开启 SSH | 侧边栏 | 网页版原有功能全部保留 |
 | OTA 更新 | 侧边栏 → OTA 更新 | 一键更新设备端 PenMods 运行时 |
-| 视频（B站） | 侧边栏 → 视频 | 内嵌 B站页面浏览，或按链接下载视频并推送到词典笔 |
+| 视频（B站） | 侧边栏 → 视频 | 发现流与搜索、应用内原生播放、按链接下载并推送到词典笔，网页版负责登录同步与兜底 |
 | 设置 | 侧边栏 → 设置 | GitHub Token、连接方式、音源、清缓存、检查更新 |
 
 | 插件市场 | OTA 更新 | 设置 |
 | --- | --- | --- |
 | ![插件市场](docs/screenshots/plugin-market.png) | ![OTA](docs/screenshots/ota.png) | ![设置](docs/screenshots/settings.png) |
 
+| 视频 · 发现 | 视频 · 在线播放 | 视频 · 下载与推送 |
+| --- | --- | --- |
+| ![视频发现](docs/screenshots/video-discover.png) | ![视频播放](docs/screenshots/video-player.png) | ![视频下载](docs/screenshots/video-download.png) |
+
 ## 下载
 
 | 文件 | 大小 | 说明 |
 | --- | --- | --- |
-| [PenMods-Installer-Portable-1.2.0.exe](https://github.com/Zikuishanlu/PenModsInstaller-Desktop/releases/download/v1.2.0/PenMods-Installer-Portable-1.2.0.exe) | ~110 MB | 免安装单文件，双击即用 |
-| [PenMods-Installer-1.2.0-x64.exe](https://github.com/Zikuishanlu/PenModsInstaller-Desktop/releases/download/v1.2.0/PenMods-Installer-1.2.0-x64.exe) | ~120 MB | 安装版，可选目录与快捷方式 |
+| [PenMods-Installer-Portable-1.3.0.exe](https://github.com/Zikuishanlu/PenModsInstaller-Desktop/releases/download/v1.3.0/PenMods-Installer-Portable-1.3.0.exe) | ~110 MB | 免安装单文件，双击即用 |
+| [PenMods-Installer-1.3.0-x64.exe](https://github.com/Zikuishanlu/PenModsInstaller-Desktop/releases/download/v1.3.0/PenMods-Installer-1.3.0-x64.exe) | ~120 MB | 安装版，可选目录与快捷方式 |
 
 全部版本见 [Releases](https://github.com/Zikuishanlu/PenModsInstaller-Desktop/releases)。程序未做代码签名，Windows 提示「未知发布者」时选「仍要运行」。
 
@@ -125,10 +129,14 @@
 
 ### 视频（B站）
 
-- **浏览**：内嵌 B站页面，可刷推荐、搜索、观看和登录；站外链接交给系统浏览器。
-- **下载**：粘贴 BV号 / av号 / 链接 / b23.tv 短链，选择画质后下载到电脑，可再推送到词典笔。浏览页中可直接把当前视频送到下载页。
+视频页（Bili 放映厅）把发现、播放、下载与网页版整合在同一套界面里，顶部统一提供搜索、链接解析、登录态与任务入口：
 
-720P 及以下可匿名下载；1080P 及以上需要登录，登录态会从浏览页自动同步（也可在设置中手填 `SESSDATA`），下载后由 ffmpeg 合并音视频。下载任务在主进程执行，切换页面不会中断。
+- **发现**：热门推荐与搜索结果的卡片流，来自 B站 公开接口（主进程完成 WBI 签名，不经浏览器跨域）；点开任意视频即可在应用内播放。
+- **播放**：原生播放器直接播放 720P 及以下的视频，支持分P、清晰度切换与相关推荐；1080P 属于 DASH 双轨，需要下载后由 ffmpeg 合并观看。
+- **下载**：粘贴 BV号 / av号 / 链接 / b23.tv 短链，选择画质后下载到电脑，并可一键推送到词典笔；任务队列在主进程执行，切换页面不会中断。
+- **网页版**：保留内嵌 B站 页面，负责登录同步、弹幕评论、动态，以及原生播放器的兜底（分段视频、异常 CDN 等）。登录态会从网页会话自动同步为 `SESSDATA`，也可在设置中手填。
+
+720P 及以下可匿名下载与在线播放；1080P 及以上需要登录，下载后由 ffmpeg 合并音视频。
 
 ### GitHub Token
 

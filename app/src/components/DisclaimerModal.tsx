@@ -35,27 +35,27 @@ export function DisclaimerModal({ onAccept }: DisclaimerModalProps) {
   const offset = circ - (scrollPct / 100) * circ;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#232b37]/45 p-4 backdrop-blur-md"
       style={{ overscrollBehavior: 'contain' }}>
-      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col">
+      <div className="glass-strong flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[24px]">
         {/* Header */}
-        <div className="flex items-center gap-3 px-6 pt-5 pb-3 border-b border-[#e2e8f0] flex-shrink-0">
-          <div className="w-9 h-9 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <div className="flex flex-shrink-0 items-center gap-3 border-b border-[#eef0f5] px-6 pb-3.5 pt-5">
+          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-[#f6e0b8] bg-gradient-to-br from-[#fff5e2] to-[#fffdf7] text-[#d98a1f] shadow-sm">
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 3v3m0 12v3M5.3 7.7l2.1 2.1m9.3-2.1l-2.1 2.1M3 12h3m12 0h3" />
               <path d="M8 12h8l-2 4H10l-2-4z" />
             </svg>
           </div>
           <div>
-            <h2 className="text-sm font-semibold text-[#0f172a]">使用须知 &amp; 免责声明</h2>
-            <p className="text-[11px] text-[#94a3b8]">请仔细阅读以下条款后再使用本工具</p>
+            <h2 className="text-[15px] font-semibold text-[#38414f]">使用须知 &amp; 免责声明</h2>
+            <p className="text-[11px] text-[#8a92a0]">请仔细阅读以下条款后再使用本工具</p>
           </div>
         </div>
 
         {/* Scrollable body */}
-        <div ref={bodyRef} className="flex-1 overflow-y-auto px-6 py-4 space-y-4 text-sm text-[#334155] leading-relaxed">
+        <div ref={bodyRef} className="flex-1 overflow-y-auto px-6 py-4 space-y-4 text-sm text-[#4b5565] leading-relaxed">
           {/* 风险提示 */}
-          <div className="bg-red-50 border border-red-200 rounded-xl p-4">
+          <div className="rounded-2xl border border-[#f6d5d5] bg-[#fdeeee] p-4">
             <p className="font-semibold text-red-700 text-xs mb-1.5 flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-red-500 inline-block" />
               风险提示
@@ -92,9 +92,9 @@ export function DisclaimerModal({ onAccept }: DisclaimerModalProps) {
           {/* 知识产权声明 */}
           <Section title="知识产权声明">
             <ul className="space-y-1.5">
-              <Li>本项目是<strong className="text-[#0f172a]">第三方独立开源项目</strong>，与网易有道公司（NetEase Youdao）及其关联公司<strong className="text-[#0f172a]">无任何隶属关系</strong>，也未获其官方授权或认可。</Li>
+              <Li>本项目是<strong className="text-[#38414f]">第三方独立开源项目</strong>，与网易有道公司（NetEase Youdao）及其关联公司<strong className="text-[#38414f]">无任何隶属关系</strong>，也未获其官方授权或认可。</Li>
               <Li>「有道」「Youdao」「有道词典笔」等商标、品牌名称及设备固件版权均属<Link href="https://www.youdao.com">网易有道信息技术（北京）有限公司</Link>所有。</Li>
-              <Li>本工具仅提供技术接口层面的辅助安装功能，<strong className="text-[#0f172a]">不包含</strong>任何有道词典笔的专有固件代码、逆向工程产物或受版权保护的系统资源。</Li>
+              <Li>本工具仅提供技术接口层面的辅助安装功能，<strong className="text-[#38414f]">不包含</strong>任何有道词典笔的专有固件代码、逆向工程产物或受版权保护的系统资源。</Li>
               <Li>用户在使用本工具时，应自行遵守有道词典笔的<a href="https://www.youdao.com" target="_blank" rel="noopener" className="text-blue-600 underline underline-offset-2">最终用户许可协议（EULA）</a>及相关法律法规。</Li>
               <Li>若您认为本项目的任何内容侵犯了您的合法权益，请通过下方联系方式或 GitHub 仓库的 Issue 与作者沟通，我们将在核实后尽快处理。</Li>
             </ul>
@@ -102,25 +102,25 @@ export function DisclaimerModal({ onAccept }: DisclaimerModalProps) {
 
           {/* 开源协议 */}
           <Section title="开源协议">
-            <p className="text-xs text-[#64748b] leading-relaxed">
+            <p className="text-xs text-[#5e6570] leading-relaxed">
               本项目以 <Link href="https://www.gnu.org/licenses/gpl-3.0.html">GNU General Public License v3.0</Link> 在 GitHub 公开发布，
               欢迎查阅源码、提交 Issue 或贡献代码。
             </p>
             <div className="mt-2 flex items-center gap-2 text-xs">
               <a href={BRAND.repo} target="_blank" rel="noopener"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0f172a] text-white rounded-lg hover:bg-[#1e293b] transition-colors">
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#00a1d6] text-white rounded-xl hover:bg-[#008fc0] transition-colors">
                 <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
                 {BRAND.author}/PenModsInstaller-Desktop
               </a>
-              <span className="text-[#94a3b8]">遵循原项目 <Link href="https://github.com/PenUniverse/PenMods">PenUniverse/PenMods</Link></span>
+              <span className="text-[#8a92a0]">遵循原项目 <Link href="https://github.com/PenUniverse/PenMods">PenUniverse/PenMods</Link></span>
             </div>
           </Section>
 
           {(BRAND.contact.qq || BRAND.contact.emails.length > 0) && (
             <Section title="联系作者">
-              <div className="text-xs text-[#64748b] space-y-1">
+              <div className="text-xs text-[#5e6570] space-y-1">
                 {BRAND.contact.qq && (
-                  <p>QQ：<span className="font-mono text-[#0f172a] font-medium">{BRAND.contact.qq}</span></p>
+                  <p>QQ：<span className="font-mono text-[#38414f] font-medium">{BRAND.contact.qq}</span></p>
                 )}
                 {BRAND.contact.emails.map(mail => (
                   <p key={mail}>
@@ -135,7 +135,7 @@ export function DisclaimerModal({ onAccept }: DisclaimerModalProps) {
             </Section>
           )}
 
-          <p className="text-[11px] text-[#94a3b8] leading-relaxed border-t border-[#e2e8f0] pt-3">
+          <p className="text-[11px] text-[#8a92a0] leading-relaxed border-t border-[#e8ebf1] pt-3">
             本工具根据原项目 <Link href="https://github.com/skdkzzx/PenModsInstaller">skdkzzx/PenModsInstaller</Link> 修改而来，
             遵循其 GPL-3.0 许可，并保留原项目全部版权声明。
           </p>
@@ -143,13 +143,13 @@ export function DisclaimerModal({ onAccept }: DisclaimerModalProps) {
         </div>
 
         {/* Footer with accept button */}
-        <div className="px-6 pb-5 pt-3 border-t border-[#e2e8f0] flex-shrink-0">
+        <div className="flex-shrink-0 border-t border-[#eef0f5] bg-[#f7f8fb] px-6 pb-5 pt-3.5">
           <button
             disabled={!reached}
             onClick={onAccept}
-            className="w-full py-2.5 rounded-xl text-sm font-medium transition-all duration-200 flex items-center justify-center gap-3
+            className="w-full py-2.5 rounded-full text-sm font-medium transition-all duration-200 flex items-center justify-center gap-3
               disabled:bg-white disabled:text-slate-400 disabled:cursor-not-allowed disabled:border disabled:border-slate-200
-              enabled:bg-[#2563eb] enabled:text-white enabled:hover:bg-[#1d4ed8] enabled:active:scale-[0.98] enabled:shadow-sm enabled:shadow-blue-200"
+              enabled:bg-[#00a1d6] enabled:text-white enabled:hover:bg-[#008fc0] enabled:active:scale-[0.98] enabled:shadow-sm enabled:shadow-blue-200"
           >
             <span>{reached ? '我已阅读并同意以上条款' : '请阅读以上条款'}</span>
             {/* 右侧蓝色圆环进度 */}
@@ -166,8 +166,8 @@ export function DisclaimerModal({ onAccept }: DisclaimerModalProps) {
               {reached && <span className="text-white text-xs font-bold leading-none">✓</span>}
             </span>
           </button>
-          <p className="text-[10px] text-center text-[#94a3b8] mt-2">同意即表示您接受免责声明、使用守则及 GPL-3.0 协议</p>
-          <p className="text-[10px] text-center text-[#94a3b8] mt-1">本工具根据原项目 <a href="https://github.com/skdkzzx/PenModsInstaller" target="_blank" rel="noopener" className="text-blue-600 hover:underline">skdkzzx/PenModsInstaller</a> 修改</p>
+          <p className="text-[10px] text-center text-[#8a92a0] mt-2">同意即表示您接受免责声明、使用守则及 GPL-3.0 协议</p>
+          <p className="text-[10px] text-center text-[#8a92a0] mt-1">本工具根据原项目 <a href="https://github.com/skdkzzx/PenModsInstaller" target="_blank" rel="noopener" className="text-blue-600 hover:underline">skdkzzx/PenModsInstaller</a> 修改</p>
         </div>
       </div>
     </div>
@@ -179,7 +179,7 @@ export function DisclaimerModal({ onAccept }: DisclaimerModalProps) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="font-medium text-[#0f172a] text-xs mb-1.5">{title}</p>
+      <p className="font-medium text-[#38414f] text-xs mb-1.5">{title}</p>
       {children}
     </div>
   );
@@ -187,7 +187,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Li({ children }: { children: React.ReactNode }) {
   return (
-    <li className="text-xs text-[#64748b] leading-relaxed flex items-start gap-2">
+    <li className="text-xs text-[#5e6570] leading-relaxed flex items-start gap-2">
       <span className="text-slate-300 mt-0.5 flex-shrink-0">·</span>
       <span>{children}</span>
     </li>

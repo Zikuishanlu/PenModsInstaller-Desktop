@@ -1,6 +1,6 @@
 export function SkeletonRow() {
   return (
-    <div className="flex items-center px-4 py-2.5 border-b border-[#e2e8f0]">
+    <div className="flex items-center px-4 py-2.5 border-b border-[#e8ebf1]">
       <span className="w-8 h-4 skeleton rounded" />
       <span className="flex-1 mx-2">
         <span className="inline-block h-4 skeleton rounded w-3/5" />

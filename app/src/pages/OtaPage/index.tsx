@@ -153,22 +153,22 @@ export function OtaPage({ conn, connected, onLog }: OtaPageProps) {
       <div className="card p-4 space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-[#0f172a] flex items-center gap-1.5">
+            <h2 className="text-sm font-semibold text-[#38414f] flex items-center gap-1.5">
               <IconZap className="w-4 h-4" /> PenMods 更新（OTA）
             </h2>
-            <p className="text-[11px] text-[#94a3b8] mt-0.5">
-              从 GitHub 拉取更新包，推送到设备并执行官方 <code className="bg-[#f1f5f9] px-1 rounded">_do_update.sh</code>，覆盖 /userdata/PenMods 下的运行时
+            <p className="text-[11px] text-[#8a92a0] mt-0.5">
+              从 GitHub 拉取更新包，推送到设备并执行官方 <code className="bg-[#f0f8fc] px-1 rounded">_do_update.sh</code>，覆盖 /userdata/PenMods 下的运行时
             </p>
           </div>
           <button onClick={() => void load(repo)} disabled={loading}
-            className="text-[11px] px-2 py-1.5 border border-[#e2e8f0] rounded-lg text-[#64748b] hover:bg-[#f8fafc] flex items-center gap-1 flex-shrink-0 disabled:opacity-50">
+            className="btn btn-ghost btn-xs flex-shrink-0">
             {loading ? <Spinner /> : <IconRefresh className="w-3.5 h-3.5" />} 刷新
           </button>
         </div>
 
         <div className="flex gap-2">
-          <div className="flex items-center bg-[#f8fafc] border border-[#e2e8f0] rounded-lg px-2.5 flex-1">
-            <span className="text-xs text-[#94a3b8]">github.com/</span>
+          <div className="flex items-center bg-[#f6f7fb] border border-[#e8ebf1] rounded-xl px-2.5 flex-1">
+            <span className="text-xs text-[#8a92a0]">github.com/</span>
             <input value={repoInput} onChange={e => setRepoInput(e.target.value)}
               onKeyDown={e => {
                 if (e.key === 'Enter') {
@@ -176,33 +176,33 @@ export function OtaPage({ conn, connected, onLog }: OtaPageProps) {
                   setRepo(v); setRepoInput(v); void load(v);
                 }
               }}
-              className="bg-transparent px-1 py-2 text-xs outline-none flex-1 font-mono text-[#0f172a]" placeholder="owner/repo" />
+              className="bg-transparent px-1 py-2 text-xs outline-none flex-1 font-mono text-[#38414f]" placeholder="owner/repo" />
           </div>
           <button onClick={() => {
             const v = repoInput.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/$/, '');
             setRepo(v); setRepoInput(v); void load(v);
-          }} className="text-[11px] px-3 py-1.5 bg-[#0f172a] text-white rounded-lg flex-shrink-0">加载</button>
+          }} className="btn btn-primary btn-xs flex-shrink-0">加载</button>
         </div>
 
         {latest && (
-          <div className="rounded-lg border border-[#bfdbfe] bg-[#eff6ff] px-3 py-2 flex items-center gap-2">
-            <span className="text-[11px] text-[#1d4ed8]">最新版本 <b>{latest.version}</b> · {fmtSize(latest.sizeBytes)}</span>
+          <div className="rounded-xl border border-[#bfe6f5] bg-[#e8f6fb] px-3 py-2 flex items-center gap-2">
+            <span className="text-[11px] text-[#008fc0]">最新版本 <b>{latest.version}</b> · {fmtSize(latest.sizeBytes)}</span>
             <button onClick={() => void run(latest)} disabled={!connected || busyKey !== null}
-              className="ml-auto text-[11px] px-3 py-1 bg-[#2563eb] text-white rounded-lg hover:bg-[#1d4ed8] disabled:opacity-40 flex items-center gap-1">
+              className="btn btn-primary btn-xs ml-auto">
               {busyKey === latest.key ? <><Spinner className="w-3 h-3" />更新中</> : '一键更新到最新'}
             </button>
           </div>
         )}
 
         {!connected && (
-          <p className="text-[11px] text-[#d97706] bg-[#fffbeb] border border-[#fde68a] rounded-lg px-3 py-1.5">
+          <p className="text-[11px] text-[#d98a1f] bg-[#fff5e2] border border-[#f6e0b8] rounded-xl px-3 py-1.5">
             未连接设备：可以浏览更新包，连上设备后才能推送。
           </p>
         )}
         {error && (
-          <div className="flex items-start gap-2 text-[11px] text-[#dc2626] bg-[#fef2f2] border border-[#fecaca] rounded-lg px-3 py-2">
+          <div className="flex items-start gap-2 text-[11px] text-[#e05a5a] bg-[#fdeeee] border border-[#f6d5d5] rounded-xl px-3 py-2">
             <span className="flex-1 break-all">{error}</span>
-            <button onClick={() => setError(null)} className="text-[#94a3b8]">✕</button>
+            <button onClick={() => setError(null)} className="text-[#8a92a0]">✕</button>
           </div>
         )}
         {busyKey && stage && (
@@ -213,7 +213,7 @@ export function OtaPage({ conn, connected, onLog }: OtaPageProps) {
                   ? Math.min(100, Math.round((stage.received / stage.total) * 100)) + '%' : '100%',
               }} />
             </div>
-            <div className="text-[10px] text-[#94a3b8]">
+            <div className="text-[10px] text-[#8a92a0]">
               {stage.phase}
               {stage.total && stage.received != null
                 ? ` ${(stage.received / 1048576).toFixed(1)}MB / ${(stage.total / 1048576).toFixed(1)}MB` : ''}
@@ -223,46 +223,46 @@ export function OtaPage({ conn, connected, onLog }: OtaPageProps) {
       </div>
 
       {doneKey && (
-        <div className="card p-3 border-[#bbf7d0] bg-[#f0fdf4] flex items-center gap-2">
-          <IconCheck className="w-4 h-4 text-[#16a34a]" />
-          <span className="text-[11px] text-[#166534] flex-1">更新已完成，建议重启设备让新的 libPenMods.so 生效。</span>
+        <div className="card p-3 border-[#b3ecd9] bg-[#ebfbf4] flex items-center gap-2">
+          <IconCheck className="w-4 h-4 text-[#14a173]" />
+          <span className="text-[11px] text-[#0f7a5e] flex-1">更新已完成，建议重启设备让新的 libPenMods.so 生效。</span>
           <button onClick={() => void reboot()} disabled={!connected}
-            className="text-[11px] px-3 py-1.5 bg-[#16a34a] text-white rounded-lg disabled:opacity-40">重启设备</button>
+            className="btn btn-primary btn-xs">重启设备</button>
         </div>
       )}
 
       <div className="card p-3 flex items-center gap-2">
-        <span className="text-[11px] text-[#64748b]">自定义更新包地址</span>
+        <span className="text-[11px] text-[#5e6570]">自定义更新包地址</span>
         <input value={manualUrl} onChange={e => setManualUrl(e.target.value)} placeholder="https://…/update_vX.zip"
-          className="flex-1 px-3 py-1.5 text-xs border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb]" />
-        <button onClick={() => setShowManual(s => !s)} className="text-[11px] text-[#94a3b8] hover:text-[#2563eb]">
+          className="flex-1 px-3 py-1.5 text-xs border border-[#e8ebf1] rounded-xl outline-none focus:border-[#00a1d6]" />
+        <button onClick={() => setShowManual(s => !s)} className="text-[11px] text-[#8a92a0] hover:text-[#00a1d6]">
           {showManual ? '收起' : '说明'}
         </button>
         <button onClick={() => void runManual()} disabled={!connected || !manualUrl || busyKey !== null}
-          className="text-[11px] px-3 py-1.5 border border-[#e2e8f0] rounded-lg text-[#0f172a] disabled:opacity-40">推送</button>
+          className="btn btn-ghost btn-xs">推送</button>
       </div>
       {showManual && (
-        <div className="card p-3 text-[11px] text-[#64748b] leading-relaxed space-y-1">
-          <p>· 更新包是 .zip，内部应包含 <code className="bg-[#f1f5f9] px-1 rounded">_do_update.sh</code> 与 <code className="bg-[#f1f5f9] px-1 rounded">libPenMods.so</code>（2.4.0+ 还会带 libPenModsResources.so）。</p>
+        <div className="card p-3 text-[11px] text-[#5e6570] leading-relaxed space-y-1">
+          <p>· 更新包是 .zip，内部应包含 <code className="bg-[#f0f8fc] px-1 rounded">_do_update.sh</code> 与 <code className="bg-[#f0f8fc] px-1 rounded">libPenMods.so</code>（2.4.0+ 还会带 libPenModsResources.so）。</p>
           <p>· 执行流程：解压到 /userdisk/__penmods_ota → 找到 _do_update.sh 所在目录 → 以该目录为工作目录执行 → 校验 INSTALL_SUCCESSFULLY → 清理临时文件。</p>
           <p>· 若无 _do_update.sh，会退化为直接把 libPenMods.so / libPenModsResources.so 复制到 /userdata/PenMods。</p>
         </div>
       )}
 
       {loading && !items && (
-        <div className="card p-8 text-center text-xs text-[#94a3b8] flex items-center justify-center gap-2">
+        <div className="card p-8 text-center text-xs text-[#8a92a0] flex items-center justify-center gap-2">
           <Spinner /> 正在读取 {repo} 的更新包…
         </div>
       )}
 
       {items && items.length === 0 && !loading && (
-        <div className="card p-6 text-center text-xs text-[#94a3b8]">
+        <div className="card p-6 text-center text-xs text-[#8a92a0]">
           没有找到 update_*.zip 或 Release 附件。请检查仓库名是否正确。
         </div>
       )}
 
       {items && items.length > 0 && (
-        <div className="card divide-y divide-[#e2e8f0]">
+        <div className="card divide-y divide-[#e8ebf1]">
           {items.map(b => {
             const busy = busyKey === b.key;
             const finished = doneKey === b.key;
@@ -270,17 +270,17 @@ export function OtaPage({ conn, connected, onLog }: OtaPageProps) {
               <div key={b.key} className="p-3 flex items-center gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-sm font-medium text-[#0f172a]">{b.version}</span>
-                    {b.prerelease && <span className="text-[10px] text-[#d97706] bg-[#fffbeb] px-1 rounded">预发布</span>}
-                    {b === latest && <span className="text-[10px] text-[#16a34a] bg-[#f0fdf4] px-1 rounded">最新</span>}
-                    {finished && <span className="text-[10px] text-[#16a34a] bg-[#f0fdf4] px-1 rounded">已更新</span>}
+                    <span className="text-sm font-medium text-[#38414f]">{b.version}</span>
+                    {b.prerelease && <span className="text-[10px] text-[#d98a1f] bg-[#fff5e2] px-1 rounded">预发布</span>}
+                    {b === latest && <span className="text-[10px] text-[#14a173] bg-[#ebfbf4] px-1 rounded">最新</span>}
+                    {finished && <span className="text-[10px] text-[#14a173] bg-[#ebfbf4] px-1 rounded">已更新</span>}
                   </div>
-                  <div className="text-[10px] text-[#94a3b8] font-mono truncate">
+                  <div className="text-[10px] text-[#8a92a0] font-mono truncate">
                     {b.fileName}{b.sizeBytes ? ' · ' + fmtSize(b.sizeBytes) : ''}{b.notes ? ' · ' + b.notes : ''}
                   </div>
                 </div>
                 <button onClick={() => void run(b)} disabled={!connected || busyKey !== null}
-                  className="text-[11px] px-3 py-1.5 rounded-lg border border-[#e2e8f0] text-[#0f172a] hover:bg-[#f8fafc] disabled:opacity-40 flex-shrink-0 flex items-center gap-1">
+                  className="btn btn-ghost btn-xs flex-shrink-0">
                   {busy ? <><Spinner className="w-3 h-3" />安装中</> : '安装'}
                 </button>
               </div>
@@ -289,7 +289,7 @@ export function OtaPage({ conn, connected, onLog }: OtaPageProps) {
         </div>
       )}
 
-      <p className="text-[10px] text-[#94a3b8] text-center">
+      <p className="text-[10px] text-[#8a92a0] text-center">
         更新源：{repo} · 仅覆盖 PenMods 运行时文件，不动插件与个人数据
       </p>
     </section>

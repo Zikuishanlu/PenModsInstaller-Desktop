@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseBiliInput } from '../lib/bilibili';
 import { getBiliBridge, isBiliAvailable } from '../lib/bili-client';
-import { IconRefresh, IconUpload } from './icons';
+import { IconRefresh } from './icons';
+import { IconDownload, IconExternal, IconTv, StateBlock } from '../pages/VideoDownload/bili-ui';
 
 /**
- * 内嵌 B站 浏览器。
+ * 内嵌 B站 网页版（整合进应用内的「网页版」页签）。
  *
- * 为什么要做成「浏览器」而不是只留输入框：B站 的推荐流、搜索、动态都靠 page 里的 JS 跑，
- * 只有真的把站点加载进来，用户才能像打开 B站 一样刷；登录也走官方页面（扫码 / 密码），
- * 登录态落在 webview 的分区里，主进程再把 SESSDATA 读出来给 1080P 下载用。
+ * 为什么要保留一个 webview：B站 的登录（扫码 / 密码）、弹幕、评论、动态都在站内页面里，
+ * 登录后的 SESSDATA 会落在分区 `persist:bili`，主进程读出来给 1080P 下载与原生播放器复用。
  *
  * 实现约束：
- * - 用命令式创建 `<webview>`：它有 loadURL/goBack 等方法，JSX 里当普通标签用拿不到这些方法，
- *   而且 TS 不认识这个标签。
- * - 站内链接留在 webview（主进程 `web-contents-created` 里拦 window.open），站外链接走系统浏览器。
- * - 网页版（非 Electron）没有 webview，退回一段说明 + 在系统浏览器里打开的按钮。
+ * - 命令式创建 `<webview>`（JSX 里拿不到 loadURL/goBack 等方法，TS 也不认识该标签）。
+ * - 站内新窗口留在 webview 里（主进程 `web-contents-created` 拦截），站外链接交给系统浏览器。
+ * - 即使切到「发现 / 下载」页签，组件也保持挂载（只是隐藏），网页状态与登录态不会丢。
+ * - 网页版（非 Electron）没有 webview，退回说明 + 在系统浏览器里打开。
  */
 
 const HOME = 'https://www.bilibili.com/';
@@ -31,13 +31,17 @@ type WebviewEl = HTMLElement & {
 };
 
 export interface BiliBrowserProps {
-  /** 用户在页面里点「下载这个视频」时把当前视频链接交给下载流程 */
+  /** 是否处于「网页版」页签（false 时隐藏但保持挂载） */
+  active: boolean;
+  /** 外部要求打开某个地址（播放器的「网页播放」/ 下载页的「网页打开」），nonce 变化触发导航 */
+  target?: { url: string; nonce: number };
+  /** 用户在页面里点「下载这个视频」时把当前链接交给下载流程 */
   onDownload: (url: string) => void;
   /** 拿到（或丢了）登录态时回调；sessdata 为空串表示未登录 */
   onLogin: (sessdata: string) => void;
 }
 
-export function BiliBrowser({ onDownload, onLogin }: BiliBrowserProps) {
+export function BiliBrowser({ active, target, onDownload, onLogin }: BiliBrowserProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<WebviewEl | null>(null);
   const [ready, setReady] = useState(false);
@@ -115,7 +119,7 @@ export function BiliBrowser({ onDownload, onLogin }: BiliBrowserProps) {
       const ev = e as unknown as { errorCode?: number; errorDescription?: string; validatedURL?: string };
       // -3 是用户中途取消（点了别的链接），不算失败
       if (ev.errorCode === -3) return;
-      setFailed(`${ev.errorDescription || '页面加载失败'}${ev.errorCode ? ` (${ev.errorCode})` : ''}`);
+      setFailed(`${ev.errorDescription || '页面加载失败'}${ev.errorCode ? `（${ev.errorCode}）` : ''}`);
     };
     const onGone = () => setFailed('');
 
@@ -139,11 +143,24 @@ export function BiliBrowser({ onDownload, onLogin }: BiliBrowserProps) {
       el.removeEventListener('did-start-navigation', onGone);
       el.remove();
       viewRef.current = null;
+      setReady(false);
     };
   }, [desktop, refreshNav, syncLogin]);
 
+  // 外部要求导航（播放器「网页播放」/ 下载页「网页打开」）
+  useEffect(() => {
+    if (!target || !target.url) return;
+    const el = viewRef.current;
+    if (!el) return;
+    try {
+      el.loadURL(target.url);
+    } catch {
+      /* webview 还没准备好时忽略，等待下一次点击 */
+    }
+  }, [target]);
+
   const parsed = parseBiliInput(url);
-  const downloadable = parsed.kind === 'url' || parsed.kind === 'short';
+  const downloadable = parsed.kind === 'url' || parsed.kind === 'short' || parsed.kind === 'bvid' || parsed.kind === 'av';
 
   const go = (fn: (el: WebviewEl) => void) => {
     const el = viewRef.current;
@@ -156,109 +173,100 @@ export function BiliBrowser({ onDownload, onLogin }: BiliBrowserProps) {
   };
 
   if (!desktop) {
+    if (!active) return null;
     return (
-      <section className="card space-y-2">
-        <p className="text-xs font-medium text-[#0f172a]">内嵌浏览只在桌面端可用</p>
-        <p className="text-[11px] text-[#64748b]">
-          网页版拿不到 Electron 的 webview 能力，请用桌面端安装器打开「视频 → 浏览」；
-          或者先去 B站 复制链接，回到「下载」页粘贴。
-        </p>
-        <button
-          onClick={() => window.open(HOME, '_blank', 'noopener,noreferrer')}
-          className="text-[11px] px-3 py-1.5 border border-[#e2e8f0] rounded-lg hover:bg-[#f8fafc]"
+      <div className="card rise-in">
+        <StateBlock
+          icon={<IconTv className="h-5 w-5" />}
+          title="内嵌网页版只在桌面端可用"
+          desc="网页版没有 Electron 的 webview 能力。你仍然可以在「发现」页在线播放或下载视频，或者到系统浏览器里打开 B站。"
         >
-          在浏览器里打开 B站
-        </button>
-      </section>
+          <button
+            type="button"
+            onClick={() => window.open(HOME, '_blank', 'noopener,noreferrer')}
+            className="btn btn-bili btn-sm"
+          >
+            <IconExternal className="h-3.5 w-3.5" /> 在浏览器里打开 B站
+          </button>
+        </StateBlock>
+      </div>
     );
   }
 
+  const navBtn = 'grid h-8 w-8 flex-shrink-0 place-items-center rounded-[10px] text-[#5c6573] transition-colors hover:bg-[#f3fafd] hover:text-[#38414f] disabled:opacity-30 disabled:hover:bg-transparent';
+
   return (
-    <section className="card !p-0 overflow-hidden">
-      {/* 工具栏 */}
-      <div className="flex items-center gap-1.5 px-2.5 py-2 border-b border-[#e2e8f0] bg-[#f8fafc]">
-        <button
-          onClick={() => go((el) => el.goBack())}
-          disabled={!nav.back}
-          title="后退"
-          className="w-7 h-7 grid place-items-center rounded-md text-[#475569] hover:bg-white hover:text-[#0f172a] disabled:opacity-30 disabled:hover:bg-transparent"
-        >
-          <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M15 18l-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+    <section className={`card overflow-hidden !p-0 ${active ? 'rise-in' : 'hidden'}`}>
+      {/* 工具栏：白色胶囊质感，与整体界面一致 */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-[#eef0f5] bg-[#f7f8fb] px-2.5 py-2 md:px-3.5">
+        <button type="button" onClick={() => go((el) => el.goBack())} disabled={!nav.back} title="后退" className={navBtn}>
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M15 18l-6-6 6-6" />
           </svg>
         </button>
-        <button
-          onClick={() => go((el) => el.goForward())}
-          disabled={!nav.forward}
-          title="前进"
-          className="w-7 h-7 grid place-items-center rounded-md text-[#475569] hover:bg-white hover:text-[#0f172a] disabled:opacity-30 disabled:hover:bg-transparent"
-        >
-          <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />
+        <button type="button" onClick={() => go((el) => el.goForward())} disabled={!nav.forward} title="前进" className={navBtn}>
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 18l6-6-6-6" />
           </svg>
         </button>
-        <button
-          onClick={() => go((el) => el.reload())}
-          title="刷新"
-          className="w-7 h-7 grid place-items-center rounded-md text-[#475569] hover:bg-white hover:text-[#0f172a]"
-        >
-          <IconRefresh className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+        <button type="button" onClick={() => go((el) => el.reload())} title="刷新" className={navBtn}>
+          <IconRefresh className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
         </button>
-        <button
-          onClick={() => go((el) => el.loadURL(HOME))}
-          title="回到首页"
-          className="w-7 h-7 grid place-items-center rounded-md text-[#475569] hover:bg-white hover:text-[#0f172a]"
-        >
-          <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M3 10.5L12 3l9 7.5M5.5 9.5V21h13V9.5" strokeLinecap="round" strokeLinejoin="round" />
+        <button type="button" onClick={() => go((el) => el.loadURL(HOME))} title="回到 B站 首页" className={navBtn}>
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 10.5L12 3l9 7.5" />
+            <path d="M5.5 9.5V21h13V9.5" />
           </svg>
         </button>
 
-        <div className="flex-1 min-w-0 mx-1">
-          <div className="flex items-center gap-1.5 px-2.5 h-7 rounded-md bg-white border border-[#e2e8f0]">
-            <span className="text-[10px] text-[#94a3b8] flex-shrink-0">{loggedIn ? '已登录' : '未登录'}</span>
-            <span className="text-[11px] text-[#475569] truncate font-mono">{title || url}</span>
-          </div>
+        {/* 地址 / 标题胶囊 */}
+        <div className="mx-1 flex h-8 min-w-0 flex-1 items-center gap-2 rounded-xl border border-[#e8ebf1] bg-white px-3 shadow-inner">
+          <span className="flex-shrink-0 text-[#00a1d6]"><IconTv className="h-3.5 w-3.5" /></span>
+          <span className="truncate text-[11px] text-[#4c5563]">{title || url}</span>
         </div>
 
         <span
-          className={`text-[10px] px-1.5 py-0.5 rounded flex-shrink-0 ${
-            loggedIn ? 'bg-[#ecfdf5] text-[#059669]' : 'bg-[#fffbeb] text-[#d97706]'
-          }`}
-          title={loggedIn ? '登录态存在本机 webview 分区里，可下载 1080P' : '在页面右上角点头像登录后即可下 1080P'}
+          className={`badge hidden flex-shrink-0 sm:inline-flex ${loggedIn ? 'badge-green' : 'badge-amber'}`}
+          title={loggedIn ? '登录态保存在本机 webview 分区，下载与 1080P 已可用' : '在网页右上角登录后，1080P 下载会自动解锁'}
         >
-          {loggedIn ? '1080P 可用' : '登录后可下 1080P'}
+          {loggedIn ? '已登录 · 1080P 可用' : '未登录 · 登录解锁 1080P'}
         </span>
 
         <button
+          type="button"
           onClick={() => onDownload(url)}
           disabled={!downloadable}
-          title={downloadable ? '下载当前视频' : '当前页面不是视频页'}
-          className="text-[11px] px-3 h-7 bg-[#2563eb] text-white rounded-md hover:bg-[#1d4ed8] disabled:opacity-40 flex items-center gap-1 flex-shrink-0"
+          title={downloadable ? '把这个视频交给下载页解析' : '当前页面不是视频页'}
+          className="btn btn-bili btn-sm flex-shrink-0"
         >
-          <IconUpload className="w-3.5 h-3.5" /> 下载这个视频
+          <IconDownload className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">下载这个视频</span>
+          <span className="sm:hidden">下载</span>
         </button>
       </div>
 
       {failed && (
-        <div className="px-3 py-1.5 text-[11px] text-[#dc2626] bg-[#fef2f2] border-b border-[#fecaca] flex items-center gap-2">
+        <div className="flex items-center gap-2 border-b border-[#f6d5d5] bg-[#fdeeee] px-3.5 py-1.5 text-[11px] text-[#cf4a4a]">
           <span className="flex-1 truncate">{failed}</span>
-          <button onClick={() => go((el) => el.reload())} className="underline hover:no-underline">
-            重试
-          </button>
+          <button type="button" onClick={() => go((el) => el.reload())} className="flex-shrink-0 underline hover:no-underline">重试</button>
         </div>
       )}
 
-      {/* 浏览器本体 */}
+      {/* 网页内容区 */}
       <div
         ref={hostRef}
-        className="w-full h-[calc(100vh-19rem)] min-h-[420px] bg-white"
+        className="h-[calc(100vh-21rem)] min-h-[460px] w-full bg-white"
         data-bili-browser={ready ? 'ready' : 'loading'}
       />
 
-      <p className="px-3 py-1.5 text-[10px] text-[#94a3b8] border-t border-[#e2e8f0] bg-[#f8fafc]">
-        在这里刷 B站、登录、搜索；看到想下载的视频，点右上「下载这个视频」。
-      </p>
+      {/* 底部提示 */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#eef0f5] bg-[#f7f8fb] px-3.5 py-2.5 text-[11px] text-[#8a92a0]">
+        <span className="flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#00a1d6]" />
+          在网页版里刷推荐、搜索、登录 B站，登录态会自动同步到发现页与下载。
+        </span>
+        <span className="ml-auto hidden text-[#b4bbc7] sm:inline">看到想留的视频，点右上角「下载这个视频」</span>
+      </div>
     </section>
   );
 }
