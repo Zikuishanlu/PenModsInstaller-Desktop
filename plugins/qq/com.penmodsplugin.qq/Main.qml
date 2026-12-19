@@ -453,9 +453,9 @@ Item {
     // 内置迷你键盘（只在系统键盘打不开时用）
     function openBuiltinInput() {
         if (editTarget === "token") {
-            keyboard.open("Access Token（接口没设就留空）", settingsToken, true);
+            keyboard.open("LLBot Access Token（未设置可留空）", settingsToken, true);
         } else if (editTarget === "endpoint") {
-            keyboard.open("OneBot 接口地址，如 192.168.1.10:3000", settingsEndpoint, false);
+            keyboard.open("LLBot 地址（电脑IP:3000）", settingsEndpoint, false);
         } else {
             keyboard.open("输入英文 / 数字", draft, false);
         }
@@ -492,8 +492,8 @@ Item {
 
     function editField(name) {
         editTarget = name;
-        if (name === "token") openInput("Access Token（接口没设就留空）", settingsToken);
-        else openInput("接口地址，如 192.168.1.10:3000", settingsEndpoint);
+        if (name === "token") openInput("LLBot Access Token（未设置可留空）", settingsToken);
+        else openInput("LLBot 地址（电脑IP:3000）", settingsEndpoint);
     }
 
     function applySettings() {
@@ -630,7 +630,7 @@ Item {
             width: 300
             horizontalAlignment: Text.AlignHCenter
             text: page.online ? (page.tab === "friend" ? "没有好友" : "没有加入群聊")
-                              : "还没有连上 OneBot 接口\n点右上角「设置」填写接口地址"
+                              : "还没有连上 LLBot\n点右上角「设置」填写地址和 Token"
             textFormat: Text.PlainText
             font.pixelSize: 13
             color: "#9aa1ab"
@@ -1188,15 +1188,15 @@ Item {
                 font.pixelSize: 11
                 lineHeight: 1.25
                 color: "#e6e8ec"
-                text: "本插件是词典笔上的 QQ 客户端，收发都通过 OneBot v11 接口完成，电脑上的 QQ 必须保持在线。\n\n"
-                      + "1. 电脑登录 QQ，运行 NapCat（或 LLOneBot / Lagrange.OneBot）。\n"
-                      + "2. 在它的管理页里开启 HTTP 服务，例如端口 3000，并设置 Access Token。\n"
-                      + "3. 让词典笔和电脑连同一个局域网，电脑防火墙放行该端口。\n"
-                      + "4. 回到「QQ 设置」填写接口地址（电脑 IP:端口）和 Token，点「测试连接」。\n"
-                      + "5. 想永久保存，就把这两项写进插件目录里的 config.json。\n\n"
+                text: "本插件是词典笔上的 QQ 客户端，收发都通过 OneBot v11 HTTP 接口完成，电脑上的 LLBot 与 QQ 必须保持在线。\n\n"
+                      + "1. 电脑运行 LLBot（LuckyLilliaBot），在「插件」页安装并启用 NTQQ 协议、OneBot 11，登录 QQ。\n"
+                      + "2. 进入「OneBot 11」→「添加适配器」→「HTTP 服务」：监听地址填 0.0.0.0，端口 3000，设置 Token 并启用。\n"
+                      + "3. 让词典笔和电脑连同一个局域网，电脑防火墙放行 TCP 3000 端口。\n"
+                      + "4. 回到「QQ 设置」填写地址（电脑 IP:3000）和相同的 Token，点「测试连接」。\n"
+                      + "5. 想永久保存，就把这两项写进插件目录里的 config.json；完整指南见 plugins/qq/README.md。\n\n"
                       + "输入方式：「键盘」打开系统键盘，可以拼音输入；「扫描」把纸面上的文字加进草稿；「短语」发预设回复。\n"
                       + "长按自己发的消息可以撤回。\n\n"
-                      + "注意：OneBot 协议端属于第三方工具，账号有被腾讯风控的可能。"
+                      + "注意：LLBot 等协议端属于第三方工具，账号有被腾讯风控的可能。"
             }
         }
     }

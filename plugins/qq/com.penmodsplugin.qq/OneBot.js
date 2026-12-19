@@ -2,7 +2,9 @@
 "use strict";
 
 // OneBot v11 HTTP 客户端：纯 JS，只依赖 QML 自带的 XMLHttpRequest。
-// 兼容 NapCat / LLOneBot / Lagrange.OneBot / go-cqhttp 的 HTTP 接口。
+// 默认适配 LLBot（LuckyLilliaBot，原 LLOneBot）的 OneBot 11 插件 HTTP 服务
+// （默认 127.0.0.1:3000，支持 Authorization: Bearer <Token>）；
+// 同样的 HTTP 动作也兼容 NapCat / Lagrange.OneBot / go-cqhttp。
 // 本文件不访问任何 QML 对象（.pragma library），配置通过 init() 注入。
 
 var cfg = {};
@@ -41,6 +43,11 @@ function clampInt(value, min, max, fallback) {
     return Math.min(max, Math.max(min, n));
 }
 
+function trimStr(value) {
+    if (value === undefined || value === null) return "";
+    return String(value).replace(/^\s+|\s+$/g, "");
+}
+
 // 默认配置 + 用户配置（空值不覆盖）
 function merge(base, override) {
     var out = {};
@@ -55,8 +62,8 @@ function merge(base, override) {
             out[k] = override[k];
         }
     }
-    out.endpoint = typeof out.endpoint === "string" ? out.endpoint : "";
-    out.token = typeof out.token === "string" ? out.token : "";
+    out.endpoint = trimStr(out.endpoint);
+    out.token = trimStr(out.token);
     out.pollInterval = clampInt(out.pollInterval, 2, 60, 5);
     out.historyCount = clampInt(out.historyCount, 5, 50, 20);
     out.tzOffsetMinutes = clampInt(out.tzOffsetMinutes, -720, 840, 480);
@@ -69,12 +76,30 @@ function init(settings) {
     cfg = merge(defaults(), settings || {});
 }
 
-// "host:port" / "http://host:port/" → "http://host:port"
+// LLBot HTTP 服务把动作挂在根路径（/<action>），浏览器里复制来的地址常带
+// ?access_token=...、/_events 或某个动作名；这里统一还原成 http://host:port。
+var ENDPOINT_ACTION = /\/(?:get_login_info|get_friend_list|get_group_list|get_friend_msg_history|get_group_msg_history|send_private_msg|send_group_msg|delete_msg)$/i;
+
+// "host:port" / "http://host:port/" / ".../_events" / ".../get_login_info?x=1" → "http://host:port"
 function normalizeEndpoint(e) {
-    var s = String(e || "").replace(/^\s+|\s+$/g, "");
+    var s = trimStr(e);
     if (!s) return "";
     if (s.indexOf("://") < 0) s = "http://" + s;
+    s = s.replace(/[?#].*$/, "").replace(/\/+$/, "");
+    s = s.replace(/\/_events$/i, "").replace(ENDPOINT_ACTION, "");
     return s.replace(/\/+$/, "");
+}
+
+function describeError(res, status) {
+    var why = trimStr(res && (res.message || res.wording || res.error));
+    if (status === 403) why = "Access Token 校验失败，请检查 LLBot「OneBot 11 → HTTP 服务」的 Token";
+    else if (!why) {
+        if (status === 401) why = "缺少 Access Token";
+        else if (status === 503) why = "LLBot 的 OneBot 11 HTTP 服务未启动或已停止";
+        else if (status === 404) why = "接口不存在，请确认地址指向 LLBot 的 OneBot 11 HTTP 服务";
+        else why = "HTTP " + (status || "无响应");
+    }
+    return "接口报错 " + (res.retcode !== undefined ? "(" + res.retcode + ") " : "") + why;
 }
 
 // r = { ok, data } 或 { ok:false, error, retcode }
@@ -96,16 +121,20 @@ function request(method, action, params, cb) {
 
     xhr.onreadystatechange = function () {
         if (xhr.readyState !== 4) return;
+        var status = Number(xhr.status) || 0;
         var text = xhr.responseText || "";
         if (!text) {
-            cb({ ok: false, error: "连不上 " + base + "，请检查网络和接口地址" });
+            if (status === 0) cb({ ok: false, error: "连不上 " + base + "，请确认 LLBot 已启动、已启用 OneBot 11 HTTP 服务且网络可达" });
+            else if (status === 403) cb({ ok: false, error: describeError({}, status) });
+            else cb({ ok: false, error: "接口返回空响应（HTTP " + status + "），请检查 LLBot 的 OneBot 11 服务日志" });
             return;
         }
         var res;
         try {
             res = JSON.parse(text);
         } catch (e) {
-            cb({ ok: false, error: "接口地址返回的不是 OneBot 数据（HTTP " + xhr.status + "）" });
+            if (status === 403) cb({ ok: false, error: describeError({}, status) });
+            else cb({ ok: false, error: "接口地址返回的不是 OneBot 数据（HTTP " + status + "），请确认地址指向 LLBot 的 OneBot 11 HTTP 服务" });
             return;
         }
         if (!res || typeof res !== "object") {
@@ -116,8 +145,7 @@ function request(method, action, params, cb) {
             cb({ ok: true, data: res.data, async: res.status === "async" });
             return;
         }
-        var why = res.message || res.wording || "";
-        cb({ ok: false, error: "接口报错 " + (res.retcode !== undefined ? "(" + res.retcode + ") " : "") + why });
+        cb({ ok: false, error: describeError(res, status) });
     };
     xhr.send(body);
 }
@@ -209,12 +237,14 @@ function normalize(list, myId) {
         if (m.sender_id !== undefined && m.sender_id !== null) senderId = String(m.sender_id);
         else if (m.user_id !== undefined && m.user_id !== null) senderId = String(m.user_id);
         else if (m.sender && m.sender.user_id !== undefined) senderId = String(m.sender.user_id);
+        // LLBot 群消息同时给出 card（群名片）和 nickname（QQ 昵称），优先显示群名片
+        var senderName = (m.sender && (m.sender.card || m.sender.nickname)) ? String(m.sender.card || m.sender.nickname) : "";
         out.push({
             id: m.message_id,
             key: String(m.message_id),
             time: Number(m.time) || 0,
             senderId: senderId,
-            senderName: (m.sender && m.sender.nickname) ? String(m.sender.nickname) : "",
+            senderName: senderName,
             text: toText(m),
             self: me !== "" && senderId === me
         });

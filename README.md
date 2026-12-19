@@ -62,14 +62,15 @@
 
 ### QQ 插件
 
-运行在词典笔上的 QQ 客户端，纯 QML 实现，无需编译。它通过 [OneBot v11](https://github.com/botuniverse/onebot-11) HTTP 接口收发消息，可配合 NapCat、LLOneBot、Lagrange.OneBot、go-cqhttp 等协议端使用。
+运行在词典笔上的 QQ 客户端，纯 QML 实现，无需编译。它通过 OneBot v11 HTTP 接口收发消息，**默认适配 LLBot（LuckyLilliaBot，原 LLOneBot）的 OneBot 11 插件 HTTP 服务**，同样兼容 NapCat、Lagrange.OneBot、go-cqhttp 等协议端。
 
 - 功能：好友 / 群会话列表、聊天页、快捷短语、长按撤回；输入支持宿主系统键盘（拼音 / 语音）、扫描录入和内置迷你键盘
 - 目录：[`plugins/qq/com.penmodsplugin.qq/`](plugins/qq/com.penmodsplugin.qq/)，插件 ID 为 `com.penmodsplugin.qq`
-- 安装：在安装器的「插件市场」中一键安装，或用 `sh plugins/qq/deploy.sh`（加 `--no-restart` 只推送不重启）；插件安装到 `/userdisk/PenMods/plugins/com.penmodsplugin.qq/`
-- 配置：插件内「QQ 设置」页填写接口地址与 Token，也可修改目录下的 `config.json`（轮询间隔、历史条数、时区、快捷短语）
+- 安装：在安装器的「插件市场」中一键安装，或用 `sh plugins/qq/deploy.sh`（加 `--no-restart` 只推送不重启，`--keep-config` 保留设备已有配置）；插件安装到 `/userdisk/PenMods/plugins/com.penmodsplugin.qq/`
+- 配置：插件内「QQ 设置」页填写 LLBot 地址（`http://<电脑IP>:3000`）与 Access Token；永久生效可修改 `config.json`，或在部署时用 `QQ_ENDPOINT` / `QQ_TOKEN` 环境变量写入
+- 完整指南：见 [`plugins/qq/README.md`](plugins/qq/README.md)（LLBot 安装与启用、配置项与环境变量、使用方法、验证步骤、常见问题）
 
-> 电脑端需运行 OneBot 协议端并开启 HTTP 服务，词典笔与电脑处于同一局域网。OneBot 协议端属于第三方工具，账号存在被风控的风险。
+> LLBot 侧需安装并启用 NTQQ 协议与 OneBot 11 插件，并在「OneBot 11 → 添加适配器 → HTTP 服务」中监听 `0.0.0.0:3000`、设置 Token 后启用；词典笔与电脑处于同一局域网，Windows 防火墙放行 TCP 3000。LLBot 等协议端属于第三方工具，账号存在被风控的风险。
 
 ## 使用说明
 
@@ -170,7 +171,7 @@
 │   ├── assets/plugin-template/  # 插件脚手架模板
 │   └── penmods-plugin-dev.zip   # 可分发的 Skill 包
 ├── plugins/
-│   └── qq/                      # QQ 插件（com.penmodsplugin.qq/ 与 deploy.sh）
+│   └── qq/                      # QQ 插件（LLBot / OneBot v11 客户端，指南见 plugins/qq/README.md）
 ├── tools/                       # 发布辅助脚本（release notes、校验、下载预取）
 ├── docs/
 │   ├── IMPLEMENTATION.md        # 实现原理：WebUSB/ADB、SSH 代理、安装链路、市场与 OTA

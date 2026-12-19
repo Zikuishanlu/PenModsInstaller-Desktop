@@ -245,6 +245,18 @@ test("连接失败 → 未连接 + 提示原因", () => {
     assert.strictEqual(page.busy, false);
 });
 
+test("LLBot 403 token verify failed → 提示检查 LLBot Token", () => {
+    const page = freshPage();
+    pageState.responder = () => ({ status: 200, body: '{"endpoint":"http://10.0.0.2:3000","token":"wrong"}' });
+    // LLBot 鉴权失败时返回 HTTP 403 + {message:"token verify failed"}，没有 status/retcode 字段
+    obState.responder = () => ({ status: 403, body: { message: "token verify failed" } });
+    page.loadConfig();
+    assert.strictEqual(page.online, false);
+    assert.strictEqual(page.statusText, "未连接");
+    assert.ok(/Access Token/.test(page.toastMsg) && /LLBot/.test(page.toastMsg), page.toastMsg);
+    assert.strictEqual(page.busy, false);
+});
+
 const historyOf = (ids) => ({ status: 200, body: { status: "ok", retcode: 0, data: { messages: ids.map((id, i) => ({
     message_id: id, time: Math.floor(Date.now() / 1000) - 600 + i * 10, sender_id: id % 2 ? 10001 : 2,
     sender: { user_id: id % 2 ? 10001 : 2, nickname: id % 2 ? "阿笔" : "乙" }, message: "消息" + id
@@ -526,7 +538,7 @@ test("系统键盘：同步可用时直接显示；设置页两个输入框共�
     page.editField("endpoint");
     const fake = page.sysKeyboard;
     assert.ok(fake, "立刻可用");
-    assert.strictEqual(fake.placeHolderText, "接口地址，如 192.168.1.10:3000");
+    assert.strictEqual(fake.placeHolderText, "LLBot 地址（电脑IP:3000）");
     assert.strictEqual(st.destroyed, 1);
     fake.finish("10.0.0.9:3000");
     assert.strictEqual(page.settingsEndpoint, "10.0.0.9:3000");
