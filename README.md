@@ -37,8 +37,8 @@
 
 | 文件 | 大小 | 说明 |
 | --- | --- | --- |
-| [PenMods-Installer-Portable-1.3.0.exe](https://github.com/Zikuishanlu/PenModsInstaller-Desktop/releases/download/v1.3.0/PenMods-Installer-Portable-1.3.0.exe) | ~110 MB | 免安装单文件，双击即用 |
-| [PenMods-Installer-1.3.0-x64.exe](https://github.com/Zikuishanlu/PenModsInstaller-Desktop/releases/download/v1.3.0/PenMods-Installer-1.3.0-x64.exe) | ~120 MB | 安装版，可选目录与快捷方式 |
+| [PenMods-Installer-Portable-1.3.0.exe](https://github.com/Zikuishanlu/PenModsInstaller-Desktop/releases/download/v1.3.0/PenMods-Installer-Portable-1.3.0.exe) | ~93 MB | 免安装单文件，双击即用 |
+| [PenMods-Installer-1.3.0-x64.exe](https://github.com/Zikuishanlu/PenModsInstaller-Desktop/releases/download/v1.3.0/PenMods-Installer-1.3.0-x64.exe) | ~102 MB | 安装版，可选目录与快捷方式 |
 
 全部版本见 [Releases](https://github.com/Zikuishanlu/PenModsInstaller-Desktop/releases)。程序未做代码签名，Windows 提示「未知发布者」时选「仍要运行」。
 
